@@ -788,7 +788,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 <header>
   <svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="240" fill="#2e7048"/><path d="M50 360 Q256 300 462 360 L440 430 Q256 500 72 430Z" fill="#c9a43a"/><path d="M256 96c-56 0-100 44-100 98 0 74 100 166 100 166s100-92 100-166c0-54-44-98-100-98z" fill="#f4efe0"/><g fill="#c9a43a" stroke="#c9a43a" stroke-width="9" stroke-linecap="round"><path d="M256 268V150" fill="none"/><path d="M256 190c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 190c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 226c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 226c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 150c-6-10-6-22 0-32 6 10 6 22 0 32z"/></g></svg>
   <div><h1>Rota Rural</h1><small id="subtit">Contatos e oportunidades</small></div>
-  <span class="ver" id="versao">v1.1.0</span>
+  <span class="ver" id="versao">v1.1.1</span>
 </header>
 
 <main>
@@ -883,7 +883,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 //# sourceMappingURL=protomaps-leaflet.js.map</script>
 <script>
 'use strict';
-const VERSAO='1.1.0';
+const VERSAO='1.1.1';
 const CHAVE='rotarural_v1';
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -1390,7 +1390,7 @@ function limparMapas(){if(!confirm('Apagar todo o mapa guardado para uso sem int
 function renderMais(){
   const c=S.config;
   let h='<h2>🔄 Celular e computador</h2><div class="card"><p class="muted" style="margin-top:0">Abra o Rota Rural no celular e no computador pelo mesmo link e entre com a <b>mesma conta Google</b> nos dois. Ao tocar em Sincronizar, o app junta o que foi feito nos dois aparelhos pela pasta "Rota Rural" do Drive e guarda um registro do dia. Só acontece quando você toca no botão.</p>'+
-  '<button class="pri" style="width:100%" onclick="sincronizar()">🔄 Sincronizar agora</button><div class="muted syncSt" style="margin-top:6px">'+(S.ultimaSync?'Última sincronização: '+dataBR(S.ultimaSync)+' '+new Date(S.ultimaSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(gdConta()?' · '+esc(gdConta()):''):'Ainda não sincronizado.')+'</div></div>';
+  '<button class="pri" style="width:100%" onclick="sincronizar()">🔄 Sincronizar agora</button><div class="muted syncSt" style="margin-top:6px">'+(S.ultimaSync?'Última sincronização: '+dataBR(S.ultimaSync)+' '+new Date(S.ultimaSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(gdConta()?' · '+esc(gdConta()):''):'Ainda não sincronizado.')+'</div>'+(gdConta()?'<div class="acoes"><button class="peq" onclick="desvincularDrive()">Trocar de conta do Drive</button></div>':'<div class="muted" style="margin-top:4px">Na primeira vez o Google pergunta qual conta usar e pede a permissão. O app só enxerga os arquivos que ele mesmo cria.</div>')+'</div>';
   h+='<h2>💾 Backup em arquivo</h2><div class="card"><p class="muted" style="margin-top:0">Os dados ficam só neste celular. Faça backup com frequência e guarde o arquivo no Drive ou mande para você mesma no WhatsApp.</p>'+
   '<div>Último backup: <b>'+(S.ultimoBackup?dataBR(S.ultimoBackup)+' (há '+diasEntre(S.ultimoBackup,new Date())+' dias)':'nunca')+'</b></div>'+
   '<div class="acoes"><button class="pri" onclick="exportarBackup()">⬆️ Salvar backup</button><button onclick="$(\'fileJson\').click()">⬇️ Restaurar backup</button></div></div>';
@@ -1618,6 +1618,7 @@ function gdGravar(tok,pasta,nome,id,conteudo){
   return gdApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',tok,{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:corpo});
 }
 function pacote(){return JSON.stringify({app:'rota-rural',versao:VERSAO,geradoEm:agora(),contatos:S.contatos,tarefas:S.tarefas,dispensadas:S.dispensadas,excluidos:S.excluidos||{},rota:S.rota,config:S.config})}
+function desvincularDrive(){if(!confirm('Desvincular a conta '+gdConta()+'? Na próxima sincronização o Google vai perguntar qual conta usar.'))return;try{if(gdTok.t&&window.google)google.accounts.oauth2.revoke(gdTok.t,()=>{});localStorage.removeItem(GD_CONTA);localStorage.removeItem('rotarural_drive_pasta')}catch(e){}gdTok={t:'',ate:0};renderMais();toast('Conta desvinculada')}
 let sincronizando=false;
 async function sincronizar(){
   if(sincronizando)return;if(!navigator.onLine){toast('Sem internet agora. Sincronize quando tiver sinal.');return}
