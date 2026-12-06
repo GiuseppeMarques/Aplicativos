@@ -788,7 +788,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 <header>
   <svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="240" fill="#2e7048"/><path d="M50 360 Q256 300 462 360 L440 430 Q256 500 72 430Z" fill="#c9a43a"/><path d="M256 96c-56 0-100 44-100 98 0 74 100 166 100 166s100-92 100-166c0-54-44-98-100-98z" fill="#f4efe0"/><g fill="#c9a43a" stroke="#c9a43a" stroke-width="9" stroke-linecap="round"><path d="M256 268V150" fill="none"/><path d="M256 190c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 190c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 226c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 226c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 150c-6-10-6-22 0-32 6 10 6 22 0 32z"/></g></svg>
   <div><h1>Rota Rural</h1><small id="subtit">Contatos e oportunidades</small></div>
-  <span class="ver" id="versao">v1.1.1</span>
+  <span class="ver" id="versao">v1.2.0</span>
 </header>
 
 <main>
@@ -883,7 +883,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 //# sourceMappingURL=protomaps-leaflet.js.map</script>
 <script>
 'use strict';
-const VERSAO='1.1.1';
+const VERSAO='1.2.0';
 const CHAVE='rotarural_v1';
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -1328,7 +1328,7 @@ function scDel(){return scDB().then(db=>new Promise((res,rej)=>{const t=db.trans
 function scLerCabecalho(file){return file.slice(0,127).arrayBuffer().then(buf=>{const dv=new DataView(buf);let m='';for(let i=0;i<7;i++)m+=String.fromCharCode(dv.getUint8(i));if(m!=='PMTiles'||dv.getUint8(7)!==3)return null;
   return{tipo:dv.getUint8(99),minZoom:dv.getUint8(100),maxZoom:dv.getUint8(101),minLon:dv.getInt32(102,true)/1e7,minLat:dv.getInt32(106,true)/1e7,maxLon:dv.getInt32(110,true)/1e7,maxLat:dv.getInt32(114,true)/1e7}})}
 function tamTxt(b){return b>=1073741824?(b/1073741824).toFixed(2)+' GB':Math.round(b/1048576)+' MB'}
-function scStatusHtml(){return scAtual?'✅ <b>Mapa de SC instalado</b> (funciona sem internet)<br><span class="muted">'+esc(scAtual.nome||'')+' · '+tamTxt(scAtual.tamanho||0)+' · zoom até '+(scAtual.maxZoom||'?')+'</span>':'<span class="muted">Nenhum mapa de SC instalado. É o mesmo arquivo <b>sc.pmtiles</b> do Vistoria: copie para este celular e importe aqui. Depois o mapa inteiro de SC funciona sem internet.</span>'}
+function scStatusHtml(){return scAtual?'✅ <b>Mapa de SC instalado</b> (funciona sem internet)<br><span class="muted">'+esc(scAtual.nome||'')+' · '+tamTxt(scAtual.tamanho||0)+' · zoom até '+(scAtual.maxZoom||'?')+'</span>':'<span class="muted">Nenhum mapa de SC instalado. Com Wi-Fi, toque em <b>Baixar pronto</b> (cerca de 80 MB). Ou, se tiver o arquivo <b>sc.pmtiles</b> no celular, use <b>Importar arquivo</b>. Depois o mapa inteiro de SC funciona sem internet.</span>'}
 function scImportar(inp){
   const f=inp.files&&inp.files[0];inp.value='';if(!f)return;const st=$('scStatus');
   scLerCabecalho(f).then(h=>{
@@ -1340,6 +1340,25 @@ function scImportar(inp){
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
     return scPut({blob:f,nome:f.name,tamanho:f.size,maxZoom:h.maxZoom,em:agora()}).then(scGet).then(r=>{scAtual=r;modoBase='sc';aplicarBase();if($('scStatus'))$('scStatus').innerHTML=scStatusHtml();toast('Mapa de SC instalado ✔')});
   }).catch(()=>{if(st)st.innerHTML='❌ Não consegui gravar. Veja se há espaço livre ('+tamTxt(f.size)+' ou mais).'});
+}
+async function scBaixarRepo(){
+  const st=$('scStatus');if(!navigator.onLine){toast('Precisa de internet (de preferência Wi-Fi)');return}
+  if(scAtual&&!confirm('Já existe um mapa de SC instalado. Baixar de novo e substituir?'))return;
+  try{
+    st.innerHTML='⏳ Conectando...';
+    const r=await fetch('sc.pmtiles',{cache:'no-store'});
+    if(!r.ok){st.innerHTML='❌ O mapa ainda não está disponível no site ('+r.status+'). Use "Importar arquivo" ou tente mais tarde.';return}
+    const tot=+r.headers.get('content-length')||0;
+    if(tot&&!confirm('O mapa de SC tem '+tamTxt(tot)+'. Baixar agora? Use Wi-Fi.')){st.innerHTML=scStatusHtml();return}
+    const rd=r.body.getReader();const partes=[];let rec=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;partes.push(value);rec+=value.length;
+      st.innerHTML='⏳ Baixando o mapa de SC: <b>'+tamTxt(rec)+(tot?' de '+tamTxt(tot)+' ('+Math.round(rec/tot*100)+'%)':'')+'</b><div class="prog"><i style="width:'+(tot?Math.round(rec/tot*100):0)+'%"></i></div><div class="muted">Não feche o app.</div>'}
+    const f=new File(partes,'sc.pmtiles',{type:'application/octet-stream'});
+    const h=await scLerCabecalho(f);if(!h||h.tipo!==1){st.innerHTML='❌ O arquivo baixado não é um mapa válido.';return}
+    st.innerHTML='⏳ Gravando no celular...';if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+    await scPut({blob:f,nome:'sc.pmtiles (site)',tamanho:f.size,maxZoom:h.maxZoom,em:agora()});
+    scAtual=await scGet();modoBase='sc';aplicarBase();st.innerHTML=scStatusHtml();toast('Mapa de SC instalado ✔');
+  }catch(e){st.innerHTML='❌ A conexão caiu no meio do download ('+(e.message||e)+'). Tente de novo com Wi-Fi.'}
 }
 function scRemover(){if(!confirm('Remover o mapa de SC deste celular?'))return;scDel().then(()=>{scAtual=null;modoBase='osm';aplicarBase();if($('scStatus'))$('scStatus').innerHTML=scStatusHtml();toast('Mapa de SC removido')})}
 function criarCamadaBase(){
@@ -1363,7 +1382,7 @@ function abrirBaixarMapa(){
   const op=[[Math.min(z+2,16),'Normal'],[Math.min(z+3,17),'Detalhado'],[Math.min(z+4,17),'Bem detalhado']].map(([zm,n])=>({zm,n,qt:tilesDaArea(bnd,Math.max(z-2,8),zm).length}));
   tileCount().then(tot=>{
     let h='<div class="topo"><h2>⬇️ Mapa sem internet</h2><button class="peq" onclick="fecharModal()">✕</button></div>';
-    h+='<div class="sec"><h3>📦 Mapa de SC inteiro</h3><div id="scStatus">'+scStatusHtml()+'</div><div class="acoes"><button class="pri peq" onclick="$(\'scInput\').click()">Importar sc.pmtiles</button>'+(scAtual?'<button class="peq perigo" onclick="scRemover()">Remover</button>':'')+'</div></div><h3>Ou baixar só a área da tela</h3>';
+    h+='<div class="sec"><h3>📦 Mapa de SC inteiro</h3><div id="scStatus">'+scStatusHtml()+'</div><div class="acoes"><button class="pri peq" onclick="scBaixarRepo()">⬇️ Baixar pronto (Wi-Fi)</button><button class="peq" onclick="$(\'scInput\').click()">Importar arquivo</button>'+(scAtual?'<button class="peq perigo" onclick="scRemover()">Remover</button>':'')+'</div></div><h3>Ou baixar só a área da tela</h3>';
     h+='<p class="muted">Baixa a área que está aparecendo na tela agora, para usar o mapa no interior sem sinal. Faça isso com Wi-Fi. As partes do mapa que você já abriu também ficam guardadas.</p>';
     h+='<p>Guardado neste celular: <b>'+tot+'</b> pedaços de mapa.</p>';
     for(const o of op)h+='<button style="width:100%;margin:4px 0" '+(o.qt>4000?'disabled title="Área grande demais: aproxime o mapa"':'')+' onclick="baixarArea('+o.zm+')">'+o.n+' · '+o.qt+' pedaços'+(o.qt>4000?' (aproxime o mapa)':' (~'+Math.max(1,Math.round(o.qt*18/1024))+' MB)')+'</button>';
