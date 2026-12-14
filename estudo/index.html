@@ -27,7 +27,7 @@ button{font-family:inherit;cursor:pointer}
 .hdr h1{margin:0;font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px}
 .hdr .sub{font-size:12px;color:#94A3B8;margin:2px 0 10px}
 .tabs{display:flex;gap:4px}
-.tab{flex:1;background:none;border:none;color:#94A3B8;padding:10px 4px;font-size:13.5px;font-weight:700;border-bottom:3px solid transparent}
+.tab{flex:1 1 auto;white-space:nowrap;background:none;border:none;color:#94A3B8;padding:10px 2px;font-size:12.5px;font-weight:700;border-bottom:3px solid transparent}
 .tab.on{color:#fff;border-bottom-color:#FACC15}
 .wrap{max-width:760px;margin:0 auto;padding:14px 14px 90px}
 .card{background:#fff;border:1.5px solid #E2E8F0;border-radius:16px;margin-bottom:12px;overflow:hidden}
@@ -93,6 +93,30 @@ textarea{min-height:90px;resize:vertical}
 .it .ob{margin-top:6px;background:#F8FAFC;border-radius:8px;padding:6px 8px;color:#334155;font-size:12.5px;white-space:pre-wrap}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:0}
 .prog{position:absolute;left:0;right:0;top:0;height:3px;background:#FACC15;transition:width .2s;z-index:6}
+
+#qz{position:fixed;inset:0;background:#F1F5F9;z-index:35;display:none;overflow:auto}
+#qz.on{display:block}
+#qz .rtop{position:sticky;top:0;z-index:2}
+.qbody{max-width:720px;margin:0 auto;padding:14px 14px 40px}
+.qen{font-size:16px;font-weight:700;line-height:1.45;margin-bottom:8px}
+.af{display:flex;gap:10px;align-items:flex-start;background:#fff;border:2px solid #E2E8F0;border-radius:14px;padding:12px;margin-top:10px;font-size:14.5px;line-height:1.45;cursor:pointer}
+.af.sel{border-color:#16A34A;background:#F0FDF4}
+.afl{width:26px;height:26px;border-radius:50%;background:#F1F5F9;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0}
+.af.sel .afl{background:#16A34A;color:#fff}
+.vtag{font-size:10px;font-weight:800;color:#15803D;align-self:center}
+.corr{margin:6px 0 0 36px;width:calc(100% - 36px);min-height:64px;font-size:13.5px;border-style:dashed}
+.confs{display:flex;gap:6px}
+.cf{flex:1;border:2px solid #E2E8F0;background:#fff;border-radius:12px;padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;color:#334155}
+.cf b{font-size:17px}.cf span{font-size:9.5px;line-height:1.1;text-align:center}
+.cf.on{border-color:#2B6CB0;background:#EFF6FF;color:#1E40AF}
+.res{font-size:17px;font-weight:800;padding:12px 14px;border-radius:14px;margin-bottom:12px}
+.res.ok{background:#DCFCE7;color:#166534}.res.er{background:#FEE2E2;color:#991B1B}
+.fb{background:#fff;border:1.5px solid #E2E8F0;border-left-width:5px;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.45}
+.fb.v{border-left-color:#16A34A}.fb.f{border-left-color:#94A3B8}.fb.x{border-left-color:#DC2626;background:#FEF2F2}
+.fbh{font-size:11.5px;color:#64748B;margin-bottom:3px}
+.fbx{margin-top:6px;font-size:13px;background:#F8FAFC;border-radius:8px;padding:6px 8px}
+.fund{margin-top:8px;font-size:12.5px;color:#334155}.fund summary{cursor:pointer;color:#2B6CB0;font-weight:700}
+.fund .tr{margin-top:6px;font-style:italic;background:#FFFBEB;border-radius:8px;padding:6px 8px}
 </style>
 </head>
 <body>
@@ -101,8 +125,9 @@ textarea{min-height:90px;resize:vertical}
   <div class="sub" id="sub">Estudo guiado · leitor de apostilas</div>
   <div class="tabs">
     <button class="tab on" data-v="lib" onclick="setView('lib')">📚 Biblioteca</button>
-    <button class="tab" data-v="marks" onclick="setView('marks')">🖍 Meus grifos</button>
-    <button class="tab" data-v="cfg" onclick="setView('cfg')">💾 Backup</button>
+    <button class="tab" data-v="q" onclick="setView('q')">❓ Questões</button>
+    <button class="tab" data-v="marks" onclick="setView('marks')">🖍 Grifos</button>
+    <button class="tab" data-v="cfg" onclick="setView('cfg')" style="flex:0 0 44px">💾</button>
   </div>
 </div>
 <div class="wrap" id="main"></div>
@@ -176,15 +201,17 @@ textarea{min-height:90px;resize:vertical}
 <script>
 "use strict";
 pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([document.getElementById("pdfw").textContent],{type:"text/javascript"}));
-const VERSAO="0.2.0";
+const VERSAO="0.3.0";
 const CORES=[{id:"am",c:"#FDE047",n:"Amarelo"},{id:"vd",c:"#86EFAC",n:"Verde"},{id:"az",c:"#93C5FD",n:"Azul"},{id:"rs",c:"#F9A8D4",n:"Rosa"}];
 const corHex=id=>(CORES.find(c=>c.id===id)||CORES[0]).c;
 
 // ─── BANCO (IndexedDB) ───────────────────────────────────────────────────────
 let DB;
-function dbOpen(){return new Promise((ok,er)=>{const r=indexedDB.open("aprovacao",1);
-  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("docs",{keyPath:"id"});d.createObjectStore("pdfs",{keyPath:"id"});
-    const m=d.createObjectStore("marks",{keyPath:"id"});m.createIndex("docId","docId");d.createObjectStore("kv",{keyPath:"k"});};
+function dbOpen(){return new Promise((ok,er)=>{const r=indexedDB.open("aprovacao",2);
+  r.onupgradeneeded=()=>{const d=r.result,tem=n=>d.objectStoreNames.contains(n);
+    if(!tem("docs"))d.createObjectStore("docs",{keyPath:"id"});if(!tem("pdfs"))d.createObjectStore("pdfs",{keyPath:"id"});
+    if(!tem("marks")){const m=d.createObjectStore("marks",{keyPath:"id"});m.createIndex("docId","docId");}if(!tem("kv"))d.createObjectStore("kv",{keyPath:"k"});
+    if(!tem("pacotes"))d.createObjectStore("pacotes",{keyPath:"id"});if(!tem("respostas"))d.createObjectStore("respostas",{keyPath:"id"});};
   r.onsuccess=()=>{DB=r.result;ok();};r.onerror=()=>er(r.error);});}
 function tx(st,mode,fn){return new Promise((ok,er)=>{const t=DB.transaction(st,mode);let res;t.oncomplete=()=>ok(res);t.onerror=()=>er(t.error);res=fn(t);});}
 function all(st){return new Promise((ok,er)=>{const r=DB.transaction(st).objectStore(st).getAll();r.onsuccess=()=>ok(r.result||[]);r.onerror=()=>er(r.error);});}
@@ -193,7 +220,8 @@ function put(st,v){return tx(st,"readwrite",t=>{t.objectStore(st).put(v);});}
 function del(st,k){return tx(st,"readwrite",t=>{t.objectStore(st).delete(k);});}
 
 let DOCS=[],MARKS=[],TEM_PDF=new Set();
-async function carregar(){DOCS=await all("docs");MARKS=await all("marks");
+let PACS=[],RESP=[];
+async function carregar(){DOCS=await all("docs");MARKS=await all("marks");PACS=await all("pacotes");RESP=await all("respostas");
   const ks=await new Promise(ok=>{const r=DB.transaction("pdfs").objectStore("pdfs").getAllKeys();r.onsuccess=()=>ok(r.result||[]);r.onerror=()=>ok([]);});
   TEM_PDF=new Set(ks);}
 
@@ -213,10 +241,10 @@ function modal(html){closeMo();const d=document.createElement("div");d.className
 
 // ─── TELAS ───────────────────────────────────────────────────────────────────
 let VIEW="lib",GRP_FECHADO=new Set(),VER_ANT=new Set(),PACOTE=null;
-function setView(v){VIEW=v;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===v));render();}
+function setView(v){VIEW=v;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===(v==="erros"?"q":v)));render();}
 function render(){const m=document.getElementById("main");
-  if(VIEW==="lib")m.innerHTML=renderLib();else if(VIEW==="marks")m.innerHTML=renderMarks();else m.innerHTML=renderCfg();
-  const n=DOCS.length,g=MARKS.length;document.getElementById("sub").textContent=`${n} apostila(s) · ${g} grifo(s) · v${VERSAO}`;}
+  if(VIEW==="lib")m.innerHTML=renderLib();else if(VIEW==="q")m.innerHTML=renderQ();else if(VIEW==="erros")m.innerHTML=renderErros();else if(VIEW==="marks")m.innerHTML=renderMarks();else m.innerHTML=renderCfg();
+  const n=DOCS.length,g=MARKS.length;const nq=PACS.reduce((a,p)=>a+(p.questoes||[]).length,0);document.getElementById("sub").textContent=`${n} apostila(s) · ${nq} questão(ões) · ${g} grifo(s) · v${VERSAO}`;}
 
 function grupos(){const g={};DOCS.forEach(d=>{(g[d.grupo||"Sem grupo"]=g[d.grupo||"Sem grupo"]||[]).push(d);});return g;}
 function docLinha(d){const tot=d.paginas||0,pct=tot?Math.round(100*(d.lida||d.ultimaPag||0)/tot):0;
@@ -350,7 +378,7 @@ async function baixarPacote(){if(!PACOTE)return;const itens=PACOTE.itens||[];
   pedirPersistencia();render();toast(`Pronto: ${n} nova(s)${pul?", "+pul+" já existia(m)":""}.`,4000);}
 
 // ─── BACKUP ──────────────────────────────────────────────────────────────────
-async function montarBackup(){const kv=(await all("kv")).filter(x=>x.k!=="drive");return {app:"projeto-aprovacao",tipo:"backup-leve",versaoApp:VERSAO,exportado:hoje(),docs:DOCS,marks:MARKS,kv};}
+async function montarBackup(){const kv=(await all("kv")).filter(x=>x.k!=="drive");return {app:"projeto-aprovacao",tipo:"backup-leve",versaoApp:VERSAO,exportado:hoje(),docs:DOCS,marks:MARKS,pacotes:PACS,respostas:RESP,kv};}
 async function exportar(){const b=await montarBackup();
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(b)],{type:"application/json"}));
   const d=new Date();a.download=`aprovacao-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}.json`;a.click();
@@ -360,7 +388,9 @@ document.getElementById("fileBk").addEventListener("change",async e=>{const f=e.
     let nd=0,nm=0;
     for(const d of b.docs||[]){const ex=DOCS.find(x=>x.id===d.id);if(!ex||(d.atualizado||"")>(ex.atualizado||"")){if(ex)Object.assign(ex,d);else{DOCS.push(d);nd++;}await put("docs",ex||d);}}
     for(const k of b.marks||[]){const ex=MARKS.find(x=>x.id===k.id);if(!ex||(k.atualizado||"")>(ex.atualizado||"")){await put("marks",k);if(ex)Object.assign(ex,k);else{MARKS.push(k);nm++;}}}
-    render();alert(`Backup importado: ${nd} apostila(s) e ${nm} grifo(s) novos.\n\nAs apostilas marcadas "PDF ausente" voltam quando você adicionar o mesmo PDF de novo.`);}
+    for(const pc of b.pacotes||[]){if(!PACS.find(x=>x.id===pc.id)){await put("pacotes",pc);PACS.push(pc);}}
+    let nr=0;for(const r of b.respostas||[]){if(!RESP.find(x=>x.id===r.id)){await put("respostas",r);RESP.push(r);nr++;}}
+    render();alert(`Backup importado: ${nd} apostila(s), ${nm} grifo(s) e ${nr} resposta(s) novos.\n\nAs apostilas marcadas "PDF ausente" voltam quando você adicionar o mesmo PDF de novo.`);}
   catch(err){alert("Arquivo de backup inválido.");}});
 
 // ─── LEITOR ──────────────────────────────────────────────────────────────────
@@ -552,7 +582,7 @@ const GD_RAIZ="Projeto Aprovação";
 const GD_SUB={mat:"01 Materiais",res:"02 Resumos",que:"03 Questões",bkp:"04 Backup"};
 const GD_LEIA="INSTRUCOES_PARA_A_IA.md";
 const FOLDER="application/vnd.google-apps.folder";
-let gdTok={t:"",ate:0},GD=null,GD_OCUP=false,GD_MSG="";
+let gdTok={t:"",ate:0},GD=null,GD_OCUP=false,GD_MSG="",GD_NQ=0;
 function gdGIS(){return new Promise((ok,f)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return ok();
   const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=()=>ok();sc.onerror=()=>f(new Error("sem internet ou o Google não respondeu"));document.head.appendChild(sc);});}
 function gdToken(){if(gdTok.t&&Date.now()<gdTok.ate)return Promise.resolve(gdTok.t);
@@ -608,11 +638,17 @@ async function sincronizarDrive(){if(GD_OCUP&&GD_MSG!=="Conectando…")return;if
         if(ex){d.familia=ex.familia||ex.id;d.nome=ex.nome;d.grupo=ex.grupo;d.versao="atualizada no Drive em "+fmtD(f.modifiedTime);ex.vigente=false;ex.substituidoPor=id;if(!ex.versao)ex.versao="versão anterior";ex.atualizado=hoje();await put("docs",ex);versoes++;}else novos++;
         await put("docs",d);await put("pdfs",{id,data:new Blob([buf],{type:"application/pdf"})});DOCS.push(d);TEM_PDF.add(id);}
       catch(e){erros.push(f.name+" ("+e.message+")");}}
+    GD_MSG="Procurando questões…";render();
+    let nq=0;try{const js=(await gdListar(GD.que)).filter(f=>/\.json$/i.test(f.name)||f.mimeType==="application/json");
+      for(const f of js){const chave=f.md5Checksum||f.modifiedTime;const ex=PACS.find(p=>p.driveId===f.id);if(ex&&ex.driveVer===chave)continue;
+        try{const j=await(await gdApi(`files/${f.id}?alt=media`)).json();const r=await guardarPacote(j,{driveId:f.id,driveVer:chave,arquivo:f.name});if(r)nq++;}
+        catch(e){erros.push(f.name+" ("+e.message+")");}}}catch(e){erros.push("Questões: "+e.message);}
+    if(nq)novos+=0,GD_NQ=nq;
     const v=(await get("kv","drive"))||{k:"drive",v:{}};v.v=Object.assign(v.v||{},GD,{ultimaSinc:hoje()});await put("kv",v);GD=v.v;
     pedirPersistencia();
   }catch(e){erros.push(e.message);}
   GD_OCUP=false;GD_MSG="";render();
-  const partes=[];if(novos)partes.push(novos+" nova(s)");if(versoes)partes.push(versoes+" atualizada(s), a versão anterior ficou guardada");if(!novos&&!versoes)partes.push("nada novo");
+  const partes=[];if(novos)partes.push(novos+" apostila(s) nova(s)");if(GD_NQ){partes.push(GD_NQ+" pacote(s) de questões");GD_NQ=0;}if(versoes)partes.push(versoes+" atualizada(s), a versão anterior ficou guardada");if(!partes.length)partes.push("nada novo");
   if(erros.length)alert("Sincronização com problemas:\n\n"+erros.slice(0,6).join("\n"));else toast("Drive: "+partes.join(", ")+".",3500);}
 async function backupNoDrive(){if(!navigator.onLine){alert("Sem internet agora.");return;}
   try{if(!GD||!GD.bkp)await gdEstrutura();const b=await montarBackup();const d=new Date();
@@ -678,6 +714,126 @@ Esta pasta é lida pelo aplicativo Projeto Aprovação (app de estudo offline). 
 }
 \`\`\`
 `;
+
+// ─── QUESTÕES ────────────────────────────────────────────────────────────────
+// Pacote no formato projeto-aprovacao-questoes-v1 (ver INSTRUCOES_PARA_A_IA.md).
+// Regra da especificação: afirmativa sem fundamento não entra.
+const CAUSAS=["Desconhecimento","Esquecimento","Interpretação","Desatenção","Confusão entre conceitos","Desatualização","Excesso de confiança","Falta de tempo"];
+const CONF=["","Muito baixa","Baixa","Moderada","Alta","Muito alta"];
+async function guardarPacote(j,extra){
+  if(!j||j.formato!=="projeto-aprovacao-questoes-v1"||!Array.isArray(j.questoes))throw new Error("formato não reconhecido");
+  let bloq=0;const qs=j.questoes.filter(q=>{const ok=q&&q.id&&Array.isArray(q.afirmativas)&&q.afirmativas.length>=2&&q.afirmativas.filter(a=>a.verdadeira).length===1&&q.afirmativas.every(a=>a.fundamento&&(a.fundamento.trecho||a.fundamento.dispositivo));if(!ok)bloq++;return ok;});
+  const id=(extra&&extra.driveId)||("pac-"+(j.assunto||"")+"-"+(j.geradoEm||""));
+  const ex=PACS.find(p=>p.id===id);
+  const pc={id,materia:j.materia||"Sem matéria",assunto:j.assunto||"Sem assunto",fonte:j.fonte||"",geradoEm:j.geradoEm||"",questoes:qs,bloqueadas:bloq,importado:hoje(),...(extra||{})};
+  await put("pacotes",pc);if(ex)Object.assign(ex,pc);else PACS.push(pc);return pc;}
+document.body.insertAdjacentHTML("beforeend",`<input type="file" id="fileQ" accept="application/json,.json" style="display:none"/><div id="qz"></div>`);
+document.getElementById("fileQ").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const pc=await guardarPacote(JSON.parse(await f.text()),{arquivo:f.name});render();alert(`Pacote importado: ${pc.assunto}, ${pc.questoes.length} questão(ões)${pc.bloqueadas?`. ${pc.bloqueadas} bloqueada(s) por falta de fundamento ou gabarito inválido.`:"."}`);}
+  catch(err){alert("Não consegui importar: "+err.message);}});
+const respDe=qid=>RESP.filter(r=>r.qid===qid).sort((a,b)=>a.em<b.em?-1:1);
+const ultResp=qid=>{const l=respDe(qid);return l[l.length-1];};
+function statsPac(pc){let resp=0,ac=0,err=0;pc.questoes.forEach(q=>{const u=ultResp(q.id);if(u){resp++;u.acertou?ac++:err++;}});return{resp,ac,err,tot:pc.questoes.length};}
+function errosAtivos(){const out=[];PACS.forEach(pc=>pc.questoes.forEach(q=>{const u=ultResp(q.id);if(u&&(!u.acertou||u.confianca<=2))out.push({pc,q,u});}));return out;}
+function renderQ(){
+  let h=`<div class="row" style="margin-bottom:14px"><button class="btn sec" style="flex:1" onclick="document.getElementById('fileQ').click()">⬆️ Importar pacote de questões</button></div>`;
+  const er=errosAtivos();
+  if(er.length)h+=`<div class="card" style="padding:12px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;border-color:#FECACA" onclick="setView('erros')">
+    <div style="font-size:24px">📕</div><div style="flex:1"><div style="font-weight:800">Caderno de erros</div><div class="hint">${er.filter(x=>!x.u.acertou).length} erro(s) e ${er.filter(x=>x.u.acertou).length} acerto(s) com pouca confiança para revisar</div></div>
+    <button class="btn sm" onclick="event.stopPropagation();iniciarSessao(null,'erros')">Revisar</button></div>`;
+  if(!PACS.length)return h+`<div class="card"><div class="empty">Nenhum pacote de questões ainda.<br>Com o Drive ligado, a IA coloca os pacotes em <b>${GD_SUB.que}</b> e você toca em <b>Sincronizar</b> na Biblioteca.<br>Também dá para importar o arquivo .json do celular.</div></div>`;
+  const porMat={};PACS.forEach(p=>(porMat[p.materia]=porMat[p.materia]||[]).push(p));
+  Object.keys(porMat).sort().forEach(m=>{h+=`<div class="card"><div class="grp-h"><span>${esc(m)}</span></div>`;
+    porMat[m].sort((a,b)=>a.assunto.localeCompare(b.assunto,"pt",{numeric:true})).forEach(pc=>{const s=statsPac(pc);const pct=s.resp?Math.round(100*s.ac/s.resp):0;
+      h+=`<div class="doc"><div class="ic">❓</div><div style="flex:1;min-width:0"><div class="t">${esc(pc.assunto)}${pc.bloqueadas?`<span class="badge b-miss">${pc.bloqueadas} bloqueada(s)</span>`:""}</div>
+        <div class="m">${s.tot} questão(ões) · ${s.resp} respondida(s)${s.resp?` · ${pct}% de acerto`:""}</div>
+        <div class="bar"><i style="width:${s.tot?100*s.resp/s.tot:0}%;background:${s.err?"#F59E0B":"#16A34A"}"></i></div></div>
+        <button class="btn sm" onclick="iniciarSessao('${pc.id}')">${s.resp>=s.tot&&s.tot?"Refazer":"Responder"}</button></div>`;});
+    h+=`</div>`;});
+  return h;}
+function renderErros(){const er=errosAtivos();
+  let h=`<button class="btn sec sm" onclick="setView('q')" style="margin-bottom:12px">← Questões</button>`;
+  if(!er.length)return h+`<div class="card"><div class="empty">Caderno de erros vazio. 👍</div></div>`;
+  h+=`<button class="btn" style="width:100%;margin-bottom:12px" onclick="iniciarSessao(null,'erros')">Revisar os ${er.length} itens agora</button>`;
+  const porAss={};er.forEach(x=>(porAss[x.pc.assunto]=porAss[x.pc.assunto]||[]).push(x));
+  Object.keys(porAss).sort().forEach(a=>{h+=`<div class="lbl" style="font-size:12.5px;color:#334155">${esc(a)}</div>`;
+    porAss[a].forEach(({pc,q,u})=>{const tent=respDe(q.id);const nErr=tent.filter(r=>!r.acertou).length;
+      h+=`<div class="it" style="background:#fff;cursor:default"><div class="pp">${u.acertou?"Acertou com confiança "+CONF[u.confianca].toLowerCase():"Errou"} · confiança ${u.confianca} · ${fmtD(u.em)}${nErr>1?` · errou ${nErr} vezes`:""}${u.causa?` · causa: ${esc(u.causa)}`:""}</div>
+        ${esc(q.enunciado)}<div class="ob">✅ ${esc((q.afirmativas.find(a=>a.verdadeira)||{}).texto)}<br><span style="color:#64748B">${esc(fundTxt((q.afirmativas.find(a=>a.verdadeira)||{}).fundamento))}</span></div>
+        ${u.nota?`<div class="ob">📝 ${esc(u.nota)}</div>`:""}</div>`;});});
+  return h;}
+const fundTxt=f=>f?[f.documento,f.dispositivo,f.pagina?"pág. "+f.pagina:""].filter(Boolean).join(" · "):"";
+
+// sessão: até 10 questões; prioridade: nunca respondidas, depois erradas, depois acerto com pouca confiança
+let SES=null;
+function embaralhar(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function iniciarSessao(pacId,modo){let pool=[];
+  if(modo==="erros")pool=errosAtivos().map(x=>({pc:x.pc,q:x.q}));
+  else{const pc=PACS.find(p=>p.id===pacId);if(!pc)return;
+    const pri=q=>{const u=ultResp(q.id);if(!u)return 0;if(!u.acertou)return 1;if(u.confianca<=2)return 2;return 3;};
+    pool=embaralhar(pc.questoes).sort((a,b)=>pri(a)-pri(b)).map(q=>({pc,q}));}
+  pool=pool.slice(0,10);if(!pool.length){toast("Nada para responder aqui.");return;}
+  SES={itens:pool.map(x=>({...x,ordem:embaralhar(x.q.afirmativas.map((_,i)=>i))})),i:0,res:[],ini:Date.now()};
+  history.pushState({quiz:1},"");document.getElementById("qz").classList.add("on");mostrarQuestao();}
+function fecharQuiz(semHist){SES=null;const z=document.getElementById("qz");z.classList.remove("on");z.innerHTML="";if(!semHist&&history.state&&history.state.quiz)history.back();render();}
+window.addEventListener("popstate",()=>{if(SES&&!R&&!document.getElementById("mo")&&!(history.state&&history.state.quiz))fecharQuiz(true);});
+function mostrarQuestao(){const it=SES.itens[SES.i];it.escolha=it.escolha==null?null:it.escolha;it.conf=it.conf||0;it.corr=it.corr||{};it.inicio=it.inicio||Date.now();
+  const q=it.q,z=document.getElementById("qz");
+  z.innerHTML=`<div class="rtop"><button class="ib" onclick="if(confirm('Sair da sessão? As questões já finalizadas ficam salvas.'))fecharQuiz()">←</button>
+    <div class="tt">${esc(it.pc.assunto)}</div><span class="pg">${SES.i+1}/${SES.itens.length}</span></div>
+    <div class="qbody"><div class="qen">${esc(q.enunciado)}</div>
+    <div class="hint" style="margin-bottom:10px">Toque na afirmativa <b>verdadeira</b>. Nas outras, escreva a correção no campo que abre logo abaixo.</div>
+    ${it.ordem.map((ai,k)=>{const a=q.afirmativas[ai];const sel=it.escolha===ai;
+      return `<div class="af ${sel?"sel":""}" onclick="escolher(${ai})"><div class="afl">${"ABCDEFG"[k]}</div><div style="flex:1">${esc(a.texto)}</div>${sel?`<span class="vtag">VERDADEIRA</span>`:""}</div>
+      ${it.escolha!=null&&!sel?`<textarea class="corr" placeholder="Como fica correta? (opcional)" oninput="SES.itens[SES.i].corr[${ai}]=this.value">${esc(it.corr[ai]||"")}</textarea>`:""}`;}).join("")}
+    <div class="lbl" style="margin-top:16px">Qual a sua confiança nesta resposta? (obrigatório)</div>
+    <div class="confs">${[1,2,3,4,5].map(c=>`<button class="cf ${it.conf===c?"on":""}" onclick="SES.itens[SES.i].conf=${c};mostrarQuestao()"><b>${c}</b><span>${CONF[c]}</span></button>`).join("")}</div>
+    <button class="btn" style="width:100%;margin-top:16px" ${it.escolha==null||!it.conf?"disabled":""} onclick="finalizarQuestao()">Finalizar questão</button>
+    ${it.escolha==null||!it.conf?`<div class="hint" style="text-align:center;margin-top:6px">${it.escolha==null?"Escolha a afirmativa verdadeira":"Marque a confiança"} para finalizar.</div>`:""}</div>`;
+  z.scrollTop=0;}
+function escolher(ai){const it=SES.itens[SES.i];const y=document.getElementById("qz").scrollTop;it.escolha=it.escolha===ai?null:ai;mostrarQuestao();document.getElementById("qz").scrollTop=y;}
+async function finalizarQuestao(){const it=SES.itens[SES.i],q=it.q;const ac=!!q.afirmativas[it.escolha].verdadeira;
+  const r={id:uid(),qid:q.id,pacoteId:it.pc.id,em:hoje(),escolhida:it.escolha,acertou:ac,confianca:it.conf,correcoes:it.corr,autoaval:{},tempo:Math.round((Date.now()-it.inicio)/1000)};
+  await put("respostas",r);RESP.push(r);it.r=r;SES.res.push(r);mostrarFeedback();}
+function mostrarFeedback(){const it=SES.itens[SES.i],q=it.q,r=it.r,z=document.getElementById("qz");
+  let alerta="";if(r.acertou&&r.confianca<=2)alerta="Acertou com pouca confiança: conhecimento ainda frágil. Vai para o caderno de erros para revisar.";
+  else if(!r.acertou&&r.confianca>=4)alerta="Errou com confiança alta: prioridade máxima de revisão.";
+  else if(r.acertou&&r.confianca>=4)alerta="Acerto com confiança alta: bom sinal, mas é indício e não prova de domínio.";
+  z.innerHTML=`<div class="rtop"><button class="ib" onclick="fecharQuiz()">←</button><div class="tt">${esc(it.pc.assunto)}</div><span class="pg">${SES.i+1}/${SES.itens.length}</span></div>
+    <div class="qbody"><div class="res ${r.acertou?"ok":"er"}">${r.acertou?"✅ Acertou":"❌ Errou"} · confiança ${r.confianca} (${CONF[r.confianca].toLowerCase()})</div>
+    ${alerta?`<div class="hint" style="margin:-4px 0 12px;padding:8px 10px;background:#F8FAFC;border-radius:10px">${alerta}</div>`:""}
+    <div class="qen">${esc(q.enunciado)}</div>
+    ${it.ordem.map((ai,k)=>{const a=q.afirmativas[ai];const marcou=r.escolhida===ai;const corr=(r.correcoes||{})[ai]||"";
+      let cls=a.verdadeira?"v":(marcou?"x":"f");
+      return `<div class="fb ${cls}"><div class="fbh"><b>${"ABCDEFG"[k]}</b> · ${a.verdadeira?"VERDADEIRA":"FALSA"}${marcou?" · você marcou como verdadeira":""}</div>
+        <div>${esc(a.texto)}</div>
+        ${!a.verdadeira&&corr?`<div class="fbx"><b>Sua correção:</b> ${esc(corr)}</div>`:""}
+        ${!a.verdadeira?`<div class="fbx"><b>Correção esperada:</b> ${esc(a.correcao||"(não informada)")}</div>`:""}
+        ${!a.verdadeira&&corr?`<div class="row" style="margin-top:6px;gap:6px">${["acertei","parcial","errei"].map(v=>`<button class="btn sm ${((r.autoaval||{})[ai]===v)?"":"sec"}" onclick="autoav(${ai},'${v}')">${{acertei:"Acertei a correção",parcial:"Em parte",errei:"Errei"}[v]}</button>`).join("")}</div>`:""}
+        <details class="fund"><summary>Fundamento: ${esc(fundTxt(a.fundamento))}</summary><div class="tr">“${esc(a.fundamento.trecho||"")}”</div>
+          ${docDaFonte(it.pc,a.fundamento)?`<button class="btn sec sm" style="margin-top:6px" onclick="abrirFundamento('${docDaFonte(it.pc,a.fundamento).id}',${+a.fundamento.pagina||1})">📖 Abrir na apostila, pág. ${+a.fundamento.pagina||1}</button>`:""}</details></div>`;}).join("")}
+    ${!r.acertou?`<div class="lbl">Por que errou? (opcional, ajuda a revisar)</div><div class="row" style="gap:6px">${CAUSAS.map(c=>`<button class="btn sm ${r.causa===c?"":"sec"}" onclick="causa('${c}')">${c}</button>`).join("")}</div>`:""}
+    <div class="lbl">Anotação (opcional)</div><textarea onchange="nota(this.value)" placeholder="O que você quer lembrar desta questão?">${esc(r.nota||"")}</textarea>
+    <button class="btn" style="width:100%;margin-top:14px" onclick="proxima()">${SES.i+1<SES.itens.length?"Próxima questão →":"Ver resultado"}</button></div>`;
+  z.scrollTop=0;}
+async function salvarR(){const it=SES.itens[SES.i];it.r.atualizado=hoje();await put("respostas",it.r);}
+async function autoav(ai,v){const it=SES.itens[SES.i];it.r.autoaval=it.r.autoaval||{};it.r.autoaval[ai]=v;await salvarR();const y=document.getElementById("qz").scrollTop;mostrarFeedback();document.getElementById("qz").scrollTop=y;}
+async function causa(c){const it=SES.itens[SES.i];it.r.causa=it.r.causa===c?"":c;await salvarR();const y=document.getElementById("qz").scrollTop;mostrarFeedback();document.getElementById("qz").scrollTop=y;}
+async function nota(t){const it=SES.itens[SES.i];it.r.nota=t;await salvarR();}
+function docDaFonte(pc,f){const norm=s=>semAcento(String(s||"")).replace(/\.pdf$/,"").replace(/\s+/g," ").trim();
+  const fonte=norm(pc.fonte);let d=DOCS.find(d=>d.vigente!==false&&fonte&&(norm(d.arquivo)===fonte||norm(d.nome)===fonte));
+  if(!d&&f&&f.documento){const m=String(f.documento).match(/IN\s*0?(\d+)/i);if(m){const re=new RegExp("\\bIN\\s*0?"+m[1]+"\\b","i");d=DOCS.find(d=>d.vigente!==false&&re.test(d.nome));}}
+  return d||null;}
+function abrirFundamento(docId,pag){abrirDoc(docId,pag);}
+function proxima(){if(SES.i+1<SES.itens.length){SES.i++;mostrarQuestao();return;}
+  const rs=SES.res,ac=rs.filter(r=>r.acertou).length,cm=rs.length?(rs.reduce((a,r)=>a+r.confianca,0)/rs.length).toFixed(1):"-";
+  const errConf=rs.filter(r=>!r.acertou&&r.confianca>=4).length,acFrag=rs.filter(r=>r.acertou&&r.confianca<=2).length,min=Math.round((Date.now()-SES.ini)/60000);
+  document.getElementById("qz").innerHTML=`<div class="rtop"><button class="ib" onclick="fecharQuiz()">←</button><div class="tt">Resultado</div></div>
+    <div class="qbody" style="text-align:center"><div style="font-size:44px;font-weight:800;margin-top:10px">${ac}/${rs.length}</div><div class="hint">acertos · ${min} min</div>
+    <div class="card" style="padding:12px;margin-top:16px;text-align:left;font-size:14px;line-height:1.8">
+      Confiança média: <b>${cm}</b><br>Erros com confiança alta: <b>${errConf}</b>${errConf?" (prioridade de revisão)":""}<br>Acertos com pouca confiança: <b>${acFrag}</b>${acFrag?" (conhecimento frágil)":""}</div>
+    <div class="hint" style="margin-top:8px">Os erros e os acertos com pouca confiança foram para o caderno de erros.</div>
+    <button class="btn" style="width:100%;margin-top:16px" onclick="fecharQuiz()">Concluir</button></div>`;}
 
 // ─── INÍCIO ──────────────────────────────────────────────────────────────────
 (async()=>{try{await dbOpen();await carregar();}catch(e){document.getElementById("main").innerHTML=`<div class="card"><div class="empty">Este navegador não permitiu guardar dados (${esc(e&&e.message)}). Abra pelo Chrome, fora da aba anônima.</div></div>`;return;}
