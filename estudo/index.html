@@ -134,6 +134,13 @@ textarea{min-height:90px;resize:vertical}
 .rec{min-height:45vh;font-size:15px;line-height:1.5;margin-top:10px}
 .gchip{position:absolute;bottom:calc(72px + env(safe-area-inset-bottom));right:12px;z-index:44;background:#16A34A;color:#fff;border-radius:20px;padding:6px 8px 6px 14px;font-size:13px;align-items:center;gap:8px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .gchip button{background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:50%;width:28px;height:28px}
+
+.af.sel.sim{border-color:#2B6CB0;background:#EFF6FF}.af.sel.sim .afl{background:#2B6CB0}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px}
+.grade button{border:1.5px solid #E2E8F0;background:#fff;border-radius:10px;padding:8px 0;font-weight:700;color:#64748B}
+.grade button.ok{background:#DBEAFE;border-color:#93C5FD;color:#1E40AF}.grade button.cur{box-shadow:0 0 0 2px #1E293B}
+.rev{background:#fff;border:1.5px solid #E2E8F0;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13.5px}
+.rev.er{border-left:5px solid #DC2626}.rev.ok{border-left:5px solid #16A34A}.rev summary{cursor:pointer;line-height:1.4}
 </style>
 </head>
 <body>
@@ -221,7 +228,7 @@ textarea{min-height:90px;resize:vertical}
 <script>
 "use strict";
 pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([document.getElementById("pdfw").textContent],{type:"text/javascript"}));
-const VERSAO="0.4.0";
+const VERSAO="0.5.0";
 const CORES=[{id:"am",c:"#FDE047",n:"Amarelo"},{id:"vd",c:"#86EFAC",n:"Verde"},{id:"az",c:"#93C5FD",n:"Azul"},{id:"rs",c:"#F9A8D4",n:"Rosa"}];
 const corHex=id=>(CORES.find(c=>c.id===id)||CORES[0]).c;
 
@@ -743,9 +750,9 @@ const CONF=["","Muito baixa","Baixa","Moderada","Alta","Muito alta"];
 async function guardarPacote(j,extra){
   if(!j||j.formato!=="projeto-aprovacao-questoes-v1"||!Array.isArray(j.questoes))throw new Error("formato não reconhecido");
   let bloq=0;const qs=j.questoes.filter(q=>{const ok=q&&q.id&&Array.isArray(q.afirmativas)&&q.afirmativas.length>=2&&q.afirmativas.filter(a=>a.verdadeira).length===1&&q.afirmativas.every(a=>a.fundamento&&(a.fundamento.trecho||a.fundamento.dispositivo));if(!ok)bloq++;return ok;});
-  const id=(extra&&extra.driveId)||("pac-"+(j.assunto||"")+"-"+(j.geradoEm||""));
+  const id=(extra&&extra.driveId)||("pac-"+(j.assunto||j.titulo||"")+"-"+(j.geradoEm||""));
   const ex=PACS.find(p=>p.id===id);
-  const pc={id,materia:j.materia||"Sem matéria",assunto:j.assunto||"Sem assunto",fonte:j.fonte||"",geradoEm:j.geradoEm||"",questoes:qs,bloqueadas:bloq,importado:hoje(),...(extra||{})};
+  const pc={id,tipo:j.tipo||"fixacao",titulo:j.titulo||"",tempoMin:+j.tempoMin||0,materia:j.materia||(j.tipo==="simulado"?"Simulados":"Sem matéria"),assunto:j.assunto||j.titulo||"Sem assunto",fonte:j.fonte||"",geradoEm:j.geradoEm||"",questoes:qs,bloqueadas:bloq,importado:hoje(),...(extra||{})};
   await put("pacotes",pc);if(ex)Object.assign(ex,pc);else PACS.push(pc);return pc;}
 document.body.insertAdjacentHTML("beforeend",`<input type="file" id="fileQ" accept="application/json,.json" style="display:none"/><div id="qz"></div>`);
 document.getElementById("fileQ").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -761,8 +768,9 @@ function renderQ(){
   if(er.length)h+=`<div class="card" style="padding:12px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;border-color:#FECACA" onclick="setView('erros')">
     <div style="font-size:24px">📕</div><div style="flex:1"><div style="font-weight:800">Caderno de erros</div><div class="hint">${er.filter(x=>!x.u.acertou).length} erro(s) e ${er.filter(x=>x.u.acertou).length} acerto(s) com pouca confiança para revisar</div></div>
     <button class="btn sm" onclick="event.stopPropagation();iniciarSessao(null,'erros')">Revisar</button></div>`;
-  if(!PACS.length)return h+`<div class="card"><div class="empty">Nenhum pacote de questões ainda.<br>Com o Drive ligado, a IA coloca os pacotes em <b>${GD_SUB.que}</b> e você toca em <b>Sincronizar</b> na Biblioteca.<br>Também dá para importar o arquivo .json do celular.</div></div>`;
-  const porMat={};PACS.forEach(p=>(porMat[p.materia]=porMat[p.materia]||[]).push(p));
+  h+=cardSimulados()+histSimHtml();
+  if(!PACS.filter(p=>!ehSim(p)).length)return h+`<div class="card"><div class="empty">Nenhum pacote de questões ainda.<br>Com o Drive ligado, a IA coloca os pacotes em <b>${GD_SUB.que}</b> e você toca em <b>Sincronizar</b> na Biblioteca.<br>Também dá para importar o arquivo .json do celular.</div></div>`;
+  const porMat={};PACS.filter(p=>!ehSim(p)).forEach(p=>(porMat[p.materia]=porMat[p.materia]||[]).push(p));
   Object.keys(porMat).sort().forEach(m=>{h+=`<div class="card"><div class="grp-h"><span>${esc(m)}</span></div>`;
     porMat[m].sort((a,b)=>a.assunto.localeCompare(b.assunto,"pt",{numeric:true})).forEach(pc=>{const s=statsPac(pc);const pct=s.resp?Math.round(100*s.ac/s.resp):0;
       h+=`<div class="doc"><div class="ic">❓</div><div style="flex:1;min-width:0"><div class="t">${esc(pc.assunto)}${pc.bloqueadas?`<span class="badge b-miss">${pc.bloqueadas} bloqueada(s)</span>`:""}</div>
@@ -864,7 +872,7 @@ function planoEtapas(modo,temQ,recMin){const r={tipo:"recup",dur:recMin*60};
   if(modo==="curto")return [r,{tipo:"estudo",dur:1500,n:1},...(temQ?[{tipo:"questoes",n:5}]:[]),{tipo:"fim"}];
   return [r,{tipo:"estudo",dur:1500,n:1},{tipo:"descanso",dur:300},{tipo:"estudo",dur:1500,n:2},{tipo:"descanso",dur:300},...(temQ?[{tipo:"questoes",n:10}]:[]),{tipo:"fim"}];}
 const pacDoDoc=d=>{if(!d)return null;const m=String(d.nome).match(/IN\s*0?(\d+)/i);
-  return PACS.find(p=>docDaFonte(p,null)&&docDaFonte(p,null).id===d.id)||(m?PACS.find(p=>new RegExp("\\bIN\\s*0?"+m[1]+"\\b","i").test(p.assunto)):null)||null;};
+  const PF=PACS.filter(p=>!ehSim(p));return PF.find(p=>docDaFonte(p,null)&&docDaFonte(p,null).id===d.id)||(m?PF.find(p=>new RegExp("\\bIN\\s*0?"+m[1]+"\\b","i").test(p.assunto)):null)||null;};
 const docsEstudo=()=>DOCS.filter(d=>d.vigente!==false&&d.tipo!=="resumo");
 function ultimoEstudo(docId){const l=HIST.filter(h=>h.docId===docId);return l.length?l[l.length-1].fim:"";}
 function proximoDoc(){const l=docsEstudo().sort((a,b)=>a.nome.localeCompare(b.nome,"pt",{numeric:true}));if(!l.length)return null;
@@ -951,9 +959,91 @@ setInterval(()=>{if(!G)return;const e=G.etapas[G.idx];if(!e||!e.dur)return;const
     m.querySelector("#gOk").onclick=async()=>{closeMo();if(R)await fecharLeitor();await avancar();};
     const m5=m.querySelector("#g5");if(m5)m5.onclick=async()=>{closeMo();G.fimEm=Date.now()+300000;G.avisado=false;await salvarG();};}},1000);
 
+// ─── SIMULADOS ───────────────────────────────────────────────────────────────
+// Pacote com "tipo":"simulado": cronômetro, navegação livre, gabarito só depois de entregar.
+// A confiança é registrada mas não altera a nota.
+let SIM=null,SIMHIST=[];
+const ehSim=p=>p&&p.tipo==="simulado";
+function cardSimulados(){const sims=PACS.filter(ehSim).sort((a,b)=>(a.titulo||a.assunto).localeCompare(b.titulo||b.assunto,"pt",{numeric:true}));
+  if(!sims.length)return "";
+  let h=`<div class="card"><div class="grp-h"><span>📝 Simulados</span></div>`;
+  sims.forEach(pc=>{const t=SIMHIST.filter(x=>x.pacId===pc.id);const melhor=t.length?Math.max(...t.map(x=>Math.round(100*x.acertos/x.total))):null;
+    h+=`<div class="doc"><div class="ic">📝</div><div style="flex:1;min-width:0"><div class="t">${esc(pc.titulo||pc.assunto)}</div>
+      <div class="m">${pc.questoes.length} questões · ${pc.tempoMin||pc.questoes.length*3} min${t.length?` · ${t.length} tentativa(s) · melhor nota ${melhor}%`:" · ainda não feito"}</div></div>
+      <button class="btn sm" onclick="abrirSimulado('${pc.id}')">${SIM&&SIM.pacId===pc.id?"Continuar":"Fazer"}</button></div>`;});
+  return h+`</div>`;}
+function abrirSimulado(pacId){const pc=PACS.find(p=>p.id===pacId);if(!pc)return;
+  if(SIM&&SIM.pacId===pacId){iniciarSimTela();return;}
+  if(SIM&&!confirm("Há outro simulado em andamento. Descartar e começar este?"))return;
+  const docs=docsEstudo(),nao=docs.filter(d=>!ultimoEstudo(d.id)).length;
+  const min=pc.tempoMin||pc.questoes.length*3;
+  const m=modal(`<h3>${esc(pc.titulo||pc.assunto)}</h3><div class="hint">${pc.questoes.length} questões · tempo de prova: <b>${min} min</b>.<br>Sem gabarito durante a prova: você pode ir e voltar entre as questões e trocar respostas até entregar. A confiança é anotada, mas não muda a nota.</div>
+    ${nao?`<div class="hint" style="margin-top:10px;background:#FEF3C7;border-radius:10px;padding:8px 10px">⚠️ Você ainda não fez a sessão guiada de ${nao} de ${docs.length} apostila(s). O simulado rende mais depois de estudar todo o conteúdo.</div>`:""}
+    <div class="row" style="margin-top:14px"><button class="btn" style="flex:2" id="sOk">Começar a prova</button><button class="btn sec" style="flex:1" onclick="closeMo()">Agora não</button></div>`);
+  m.querySelector("#sOk").onclick=async()=>{closeMo();SIM={id:uid(),pacId,i:0,resp:{},inicio:hoje(),fimEm:Date.now()+min*60000};await salvarSim();iniciarSimTela();};}
+async function salvarSim(){await put("kv",{k:"simAndamento",v:SIM});}
+function iniciarSimTela(){const z=document.getElementById("qz");if(!z.classList.contains("on")){z.classList.add("on");history.pushState({sim:1},"");}telaSim();}
+function fecharSimTela(semHist){const z=document.getElementById("qz");z.classList.remove("on");z.innerHTML="";if(!semHist&&history.state&&history.state.sim)history.back();render();}
+window.addEventListener("popstate",()=>{const z=document.getElementById("qz");if(SIM!==null&&z.classList.contains("on")&&!R&&!SES&&!document.getElementById("mo")&&!(history.state&&history.state.sim))fecharSimTela(true);});
+const simPac=()=>SIM&&PACS.find(p=>p.id===SIM.pacId);
+function telaSim(){const pc=simPac();if(!pc){SIM=null;return;}const q=pc.questoes[SIM.i],r=SIM.resp[q.id]||{};const n=pc.questoes.length;
+  const resp=Object.keys(SIM.resp).filter(k=>SIM.resp[k].escolha!=null).length;
+  const z=document.getElementById("qz");const y=z.scrollTop;
+  z.innerHTML=`<div class="rtop"><button class="ib" onclick="fecharSimTela()">←</button><div class="tt">${esc(pc.titulo||pc.assunto)}</div><span class="pg" id="simT">${fmtT((SIM.fimEm-Date.now())/1000)}</span></div>
+    <div class="qbody"><div class="hint" style="margin-bottom:6px">Questão ${SIM.i+1} de ${n} · ${resp} respondida(s)</div>
+    <div class="qen">${esc(q.enunciado)}</div>
+    ${q.afirmativas.map((a,k)=>`<div class="af ${r.escolha===k?"sel sim":""}" onclick="simEscolher(${k})"><div class="afl">${"ABCDEFG"[k]}</div><div style="flex:1">${esc(a.texto)}</div></div>`).join("")}
+    <div class="lbl" style="margin-top:14px">Confiança (opcional, não muda a nota)</div>
+    <div class="confs">${[1,2,3,4,5].map(c=>`<button class="cf ${r.conf===c?"on":""}" onclick="simConf(${c})"><b>${c}</b><span>${CONF[c]}</span></button>`).join("")}</div>
+    <div class="row" style="margin-top:16px"><button class="btn sec" style="flex:1" ${SIM.i?"":"disabled style='flex:1;opacity:.4'"} onclick="simIr(${SIM.i-1})">← Anterior</button>
+      ${SIM.i<n-1?`<button class="btn" style="flex:1" onclick="simIr(${SIM.i+1})">Próxima →</button>`:`<button class="btn" style="flex:1;background:#16A34A" onclick="simEntregar()">Entregar</button>`}</div>
+    <div class="lbl" style="margin-top:18px">Ir para a questão</div>
+    <div class="grade">${pc.questoes.map((qq,k)=>{const rr=SIM.resp[qq.id];return `<button class="${k===SIM.i?"cur":""} ${rr&&rr.escolha!=null?"ok":""}" onclick="simIr(${k})">${k+1}</button>`;}).join("")}</div>
+    <button class="btn sec" style="width:100%;margin-top:14px" onclick="simEntregar()">Entregar simulado</button></div>`;
+  z.scrollTop=y;}
+async function simEscolher(k){const q=simPac().questoes[SIM.i];const r=SIM.resp[q.id]=SIM.resp[q.id]||{};r.escolha=r.escolha===k?null:k;await salvarSim();telaSim();}
+async function simConf(c){const q=simPac().questoes[SIM.i];const r=SIM.resp[q.id]=SIM.resp[q.id]||{};r.conf=r.conf===c?0:c;await salvarSim();telaSim();}
+async function simIr(i){SIM.i=i;await salvarSim();telaSim();document.getElementById("qz").scrollTop=0;}
+async function simEntregar(forcado){const pc=simPac();if(!pc)return;const n=pc.questoes.length;
+  const falta=pc.questoes.filter(q=>!SIM.resp[q.id]||SIM.resp[q.id].escolha==null).length;
+  if(!forcado&&!confirm(falta?`Entregar com ${falta} questão(ões) em branco? Em branco conta como erro.`:"Entregar o simulado?"))return;
+  const tent={id:SIM.id,pacId:pc.id,inicio:SIM.inicio,em:hoje(),total:n,acertos:0,minutos:Math.round((Date.now()-new Date(SIM.inicio).getTime())/60000),porDoc:{},resp:{}};
+  for(const q of pc.questoes){const r=SIM.resp[q.id]||{};const esc_=r.escolha;const ok=esc_!=null&&!!(q.afirmativas[esc_]||{}).verdadeira;
+    const gab=q.afirmativas.find(a=>a.verdadeira)||{};const doc=(gab.fundamento&&gab.fundamento.documento)||"Outros";
+    tent.porDoc[doc]=tent.porDoc[doc]||{a:0,t:0};tent.porDoc[doc].t++;if(ok){tent.acertos++;tent.porDoc[doc].a++;}
+    tent.resp[q.id]={escolha:esc_==null?null:esc_,conf:r.conf||0,ok};
+    if(esc_!=null){const rr={id:uid(),qid:q.id,pacoteId:pc.id,simulado:SIM.id,em:hoje(),escolhida:esc_,acertou:ok,confianca:r.conf||3,correcoes:{},autoaval:{},tempo:0};await put("respostas",rr);RESP.push(rr);}}
+  SIMHIST.push(tent);await put("kv",{k:"simHist",v:SIMHIST});SIM=null;await del("kv","simAndamento");alarmeLeve();resultadoSim(tent);}
+function alarmeLeve(){try{navigator.vibrate&&navigator.vibrate(200);}catch(e){}}
+function resultadoSim(t){const pc=PACS.find(p=>p.id===t.pacId);if(!pc)return;const pct=Math.round(100*t.acertos/t.total);
+  const z=document.getElementById("qz");if(!z.classList.contains("on")){z.classList.add("on");history.pushState({sim:1},"");}
+  const errConf=pc.questoes.filter(q=>{const r=t.resp[q.id];return r&&!r.ok&&r.conf>=4;}).length;
+  z.innerHTML=`<div class="rtop"><button class="ib" onclick="fecharSimTela()">←</button><div class="tt">Resultado · ${esc(pc.titulo||pc.assunto)}</div></div>
+    <div class="qbody"><div style="text-align:center"><div style="font-size:48px;font-weight:800;color:${pct>=70?"#16A34A":pct>=50?"#D97706":"#DC2626"}">${pct}%</div>
+      <div class="hint">${t.acertos} de ${t.total} acertos · ${t.minutos} min${errConf?` · ${errConf} erro(s) com confiança alta`:""}</div></div>
+    <div class="lbl">Por documento</div><div class="card" style="padding:10px 12px">${Object.keys(t.porDoc).sort().map(d=>{const v=t.porDoc[d],p=Math.round(100*v.a/v.t);
+      return `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px"><span style="width:110px;flex-shrink:0">${esc(d)}</span><div class="bar" style="flex:1;margin:0;height:8px"><i style="width:${p}%;background:${p>=70?"#16A34A":p>=50?"#F59E0B":"#DC2626"}"></i></div><b style="width:64px;text-align:right">${v.a}/${v.t}</b></div>`;}).join("")}</div>
+    <div class="lbl">Revisão das questões</div>
+    ${pc.questoes.map((q,k)=>{const r=t.resp[q.id]||{};const st=r.escolha==null?"em branco":r.ok?"acertou":"errou";
+      return `<details class="rev ${r.ok?"ok":"er"}"><summary><b>${k+1}.</b> ${r.ok?"✅":r.escolha==null?"⬜":"❌"} ${esc(q.enunciado.slice(0,90))}${q.enunciado.length>90?"…":""}</summary>
+        <div class="qen" style="font-size:14.5px;margin-top:8px">${esc(q.enunciado)}</div>
+        ${q.afirmativas.map((a,j)=>{const marc=r.escolha===j;const cls=a.verdadeira?"v":(marc?"x":"f");
+          return `<div class="fb ${cls}"><div class="fbh"><b>${"ABCDEFG"[j]}</b>${a.verdadeira?" · GABARITO":""}${marc?" · sua resposta":""}</div><div>${esc(a.texto)}</div>
+            ${!a.verdadeira&&(marc||k>=0)&&a.correcao?`<div class="fbx">${esc(a.correcao)}</div>`:""}
+            <details class="fund"><summary>Fundamento: ${esc(fundTxt(a.fundamento))}</summary><div class="tr">“${esc(a.fundamento.trecho||"")}”</div>
+            ${docDaFonte({fonte:""},a.fundamento)?`<button class="btn sec sm" style="margin-top:6px" onclick="abrirDoc('${docDaFonte({fonte:""},a.fundamento).id}',${+a.fundamento.pagina||1})">📖 Abrir na apostila, pág. ${+a.fundamento.pagina||1}</button>`:""}</details></div>`;}).join("")}
+        <div class="hint" style="margin-top:6px">Você ${st}${r.conf?` · confiança ${r.conf}`:""}.</div></details>`;}).join("")}
+    <div class="hint" style="margin-top:12px">Os erros também foram para o caderno de erros.</div>
+    <button class="btn" style="width:100%;margin-top:12px" onclick="fecharSimTela()">Concluir</button></div>`;
+  z.scrollTop=0;}
+function histSimHtml(){if(!SIMHIST.length)return "";return `<div class="lbl" style="margin-top:4px">Tentativas de simulado</div>`+SIMHIST.slice(-6).reverse().map(t=>{const pc=PACS.find(p=>p.id===t.pacId);
+  return `<div class="it" style="background:#fff" onclick="resultadoSim(SIMHIST.find(x=>x.id==='${t.id}'))"><div class="pp">${fmtD(t.em)} · ${t.minutos} min</div><b>${esc(pc?(pc.titulo||pc.assunto):"(simulado removido)")}</b> · ${Math.round(100*t.acertos/t.total)}% (${t.acertos}/${t.total})</div>`;}).join("");}
+setInterval(()=>{if(!SIM)return;const s=(SIM.fimEm-Date.now())/1000;const el=document.getElementById("simT");if(el){el.textContent=fmtT(s);el.style.color=s<300?"#FCA5A5":"";}
+  if(s<=0&&!SIM.encerrando){SIM.encerrando=true;alarme();alert("Tempo esgotado. O simulado será entregue agora.");simEntregar(true);}},1000);
+
 // ─── INÍCIO ──────────────────────────────────────────────────────────────────
 (async()=>{try{await dbOpen();await carregar();}catch(e){document.getElementById("main").innerHTML=`<div class="card"><div class="empty">Este navegador não permitiu guardar dados (${esc(e&&e.message)}). Abra pelo Chrome, fora da aba anônima.</div></div>`;return;}
-  GD=((await get("kv","drive"))||{}).v||null;G=((await get("kv","sessao"))||{}).v||null;HIST=((await get("kv","historico"))||{}).v||[];render();
+  GD=((await get("kv","drive"))||{}).v||null;G=((await get("kv","sessao"))||{}).v||null;HIST=((await get("kv","historico"))||{}).v||[];SIMHIST=((await get("kv","simHist"))||{}).v||[];SIM=((await get("kv","simAndamento"))||{}).v||null;render();
   const ob=new MutationObserver(()=>{if(VIEW==="cfg")espaco();});ob.observe(document.getElementById("main"),{childList:true});})();
 </script>
 </body>
