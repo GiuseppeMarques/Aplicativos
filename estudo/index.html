@@ -146,6 +146,18 @@ textarea{min-height:90px;resize:vertical}
 .manual p{margin:6px 0}.manual ul,.manual ol{margin:6px 0;padding-left:22px}.manual li{margin:3px 0;text-align:left}
 .manual code{background:#F1F5F9;border-radius:6px;padding:1px 5px;font-size:12.5px;word-break:break-all}
 .sumario{background:#F8FAFC;border-radius:12px;padding:10px 10px 10px 30px!important;text-align:left}.sumario a{color:#2B6CB0;text-decoration:none;font-weight:600}
+
+.rbody{flex:1;display:flex;min-height:0;position:relative}
+#pages{flex:1;min-width:0;min-height:0}
+#cad{display:none;background:#fff;flex-direction:column;min-width:0;min-height:0}
+#rd.cad #cad{display:flex}
+#cad .sh{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #E2E8F0;font-weight:800;font-size:14px}
+#cad .sb{flex:1;overflow:auto;padding:10px 12px}
+@media (orientation:landscape){#rd.cad .rbody{flex-direction:row}#rd.cad #cad{flex:0 0 40%;border-left:2px solid #CBD5E1}}
+@media (orientation:portrait){#rd.cad .rbody{flex-direction:column}#rd.cad #pages{flex:1 1 55%}#rd.cad #cad{flex:0 0 45%;border-top:2px solid #CBD5E1}}
+.nt-mk{position:absolute;left:-4px;z-index:4;background:#fff;border:1.5px solid #93C5FD;border-radius:8px;font-size:14px;padding:1px 3px;transform:translateY(-50%);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.vinc{display:block;margin-top:8px;background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;border-radius:8px;padding:6px 8px;font-size:12.5px;font-weight:600;text-align:left;width:100%}
+.nota.foco{box-shadow:0 0 0 2px #2B6CB0}
 </style>
 </head>
 <body>
@@ -156,7 +168,7 @@ textarea{min-height:90px;resize:vertical}
     <button class="tab on" data-v="inicio" onclick="setView('inicio')">🏠 Início</button>
     <button class="tab" data-v="lib" onclick="setView('lib')">📚 Biblioteca</button>
     <button class="tab" data-v="q" onclick="setView('q')">❓ Questões</button>
-    <button class="tab" data-v="marks" onclick="setView('marks')">🖍 Grifos</button>
+    <button class="tab" data-v="cad" onclick="setView('cad')">📓 Caderno</button>
     <button class="tab" data-v="cfg" onclick="setView('cfg')" style="flex:0 0 44px">💾</button>
     <button class="tab" data-v="ajuda" onclick="setView('ajuda')" style="flex:0 0 44px" title="Manual">❔</button>
   </div>
@@ -171,14 +183,15 @@ textarea{min-height:90px;resize:vertical}
   <div class="rtop">
     <button class="ib" onclick="fecharLeitor()" title="Voltar">←</button>
     <div class="tt" id="rTitle"></div>
-    <span class="pg" id="rPg"></span>
+    <span class="pg"><span id="rPg"></span><br><span id="rLidas" style="font-size:10px;color:#94A3B8"></span></span>
     <button class="ib" onclick="zoom(-1)" title="Diminuir">−</button>
     <button class="ib" onclick="zoom(1)" title="Aumentar">+</button>
     <button class="ib" onclick="abrirBusca()" title="Buscar">🔍</button>
     <button class="ib" onclick="abrirListaGrifos()" title="Grifos desta apostila">🖍</button>
+    <button class="ib" onclick="toggleCad()" title="Caderno">📓</button>
   </div>
   <div id="gchip" class="gchip" style="display:none"></div>
-  <div id="pages"><div class="prog" id="prog" style="width:0"></div></div>
+  <div class="rbody"><div id="pages"><div class="prog" id="prog" style="width:0"></div></div><div id="cad"></div></div>
   <div class="rbot">
     <button class="mode on" data-m="ler" onclick="setMode('ler')">👆 Ler</button>
     <button class="mode" data-m="grifo" onclick="setMode('grifo')">🖍 Grifar</button>
@@ -234,17 +247,17 @@ textarea{min-height:90px;resize:vertical}
 <script>
 "use strict";
 pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([document.getElementById("pdfw").textContent],{type:"text/javascript"}));
-const VERSAO="0.5.1";
+const VERSAO="0.6.0";
 const CORES=[{id:"am",c:"#FDE047",n:"Amarelo"},{id:"vd",c:"#86EFAC",n:"Verde"},{id:"az",c:"#93C5FD",n:"Azul"},{id:"rs",c:"#F9A8D4",n:"Rosa"}];
 const corHex=id=>(CORES.find(c=>c.id===id)||CORES[0]).c;
 
 // ─── BANCO (IndexedDB) ───────────────────────────────────────────────────────
 let DB;
-function dbOpen(){return new Promise((ok,er)=>{const r=indexedDB.open("aprovacao",2);
+function dbOpen(){return new Promise((ok,er)=>{const r=indexedDB.open("aprovacao",3);
   r.onupgradeneeded=()=>{const d=r.result,tem=n=>d.objectStoreNames.contains(n);
     if(!tem("docs"))d.createObjectStore("docs",{keyPath:"id"});if(!tem("pdfs"))d.createObjectStore("pdfs",{keyPath:"id"});
     if(!tem("marks")){const m=d.createObjectStore("marks",{keyPath:"id"});m.createIndex("docId","docId");}if(!tem("kv"))d.createObjectStore("kv",{keyPath:"k"});
-    if(!tem("pacotes"))d.createObjectStore("pacotes",{keyPath:"id"});if(!tem("respostas"))d.createObjectStore("respostas",{keyPath:"id"});};
+    if(!tem("pacotes"))d.createObjectStore("pacotes",{keyPath:"id"});if(!tem("respostas"))d.createObjectStore("respostas",{keyPath:"id"});if(!tem("notas"))d.createObjectStore("notas",{keyPath:"id"});};
   r.onsuccess=()=>{DB=r.result;ok();};r.onerror=()=>er(r.error);});}
 function tx(st,mode,fn){return new Promise((ok,er)=>{const t=DB.transaction(st,mode);let res;t.oncomplete=()=>ok(res);t.onerror=()=>er(t.error);res=fn(t);});}
 function all(st){return new Promise((ok,er)=>{const r=DB.transaction(st).objectStore(st).getAll();r.onsuccess=()=>ok(r.result||[]);r.onerror=()=>er(r.error);});}
@@ -254,7 +267,7 @@ function del(st,k){return tx(st,"readwrite",t=>{t.objectStore(st).delete(k);});}
 
 let DOCS=[],MARKS=[],TEM_PDF=new Set();
 let PACS=[],RESP=[];
-async function carregar(){DOCS=await all("docs");MARKS=await all("marks");PACS=await all("pacotes");RESP=await all("respostas");
+async function carregar(){DOCS=await all("docs");MARKS=await all("marks");PACS=await all("pacotes");RESP=await all("respostas");NOTAS=await all("notas");
   const ks=await new Promise(ok=>{const r=DB.transaction("pdfs").objectStore("pdfs").getAllKeys();r.onsuccess=()=>ok(r.result||[]);r.onerror=()=>ok([]);});
   TEM_PDF=new Set(ks);}
 
@@ -276,11 +289,11 @@ function modal(html){closeMo();const d=document.createElement("div");d.className
 let VIEW="inicio",GRP_FECHADO=new Set(),VER_ANT=new Set(),PACOTE=null;
 function setView(v){VIEW=v;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===(v==="erros"?"q":v)));render();}
 function render(){const m=document.getElementById("main");
-  if(VIEW==="ajuda")m.innerHTML=renderAjuda();else if(VIEW==="inicio")m.innerHTML=renderInicio();else if(VIEW==="lib")m.innerHTML=renderLib();else if(VIEW==="q")m.innerHTML=renderQ();else if(VIEW==="erros")m.innerHTML=renderErros();else if(VIEW==="marks")m.innerHTML=renderMarks();else m.innerHTML=renderCfg();
+  if(VIEW==="ajuda")m.innerHTML=renderAjuda();else if(VIEW==="inicio")m.innerHTML=renderInicio();else if(VIEW==="lib")m.innerHTML=renderLib();else if(VIEW==="q")m.innerHTML=renderQ();else if(VIEW==="erros")m.innerHTML=renderErros();else if(VIEW==="cad")m.innerHTML=renderCad();else if(VIEW==="marks")m.innerHTML=renderMarks();else m.innerHTML=renderCfg();
   const n=DOCS.length,g=MARKS.length;const nq=PACS.reduce((a,p)=>a+(p.questoes||[]).length,0);document.getElementById("sub").textContent=`${n} apostila(s) · ${nq} questão(ões) · ${g} grifo(s) · v${VERSAO}`;}
 
 function grupos(){const g={};DOCS.forEach(d=>{(g[d.grupo||"Sem grupo"]=g[d.grupo||"Sem grupo"]||[]).push(d);});return g;}
-function docLinha(d){const tot=d.paginas||0,pct=tot?Math.round(100*(d.lida||d.ultimaPag||0)/tot):0;
+function docLinha(d){const tot=d.paginas||0,pct=tot?Math.round(100*(d.lidaN||0)/tot):0;
   const nm=MARKS.filter(k=>k.docId===d.id).length;
   const tem=TEM_PDF.has(d.id);
   const badges=(!d.vigente?`<span class="badge b-old">versão anterior</span>`:"")+(!tem&&d.guardado===false?`<span class="badge b-ext">abre do celular</span>`:"")+(!tem&&d.guardado!==false?`<span class="badge b-miss">PDF ausente</span>`:"");
@@ -288,7 +301,7 @@ function docLinha(d){const tot=d.paginas||0,pct=tot?Math.round(100*(d.lida||d.ul
     <div class="ic">📄</div>
     <div style="flex:1;min-width:0">
       <div class="t">${esc(d.nome)}${badges}</div>
-      <div class="m">${d.versao?esc(d.versao)+" · ":""}${tot?tot+" pág.":""}${d.ultimaPag?" · parou na "+d.ultimaPag:""}${nm?" · "+nm+" grifo(s)":""}</div>
+      <div class="m">${d.versao?esc(d.versao)+" · ":""}${tot?tot+" pág.":""}${tot?` · ${d.lidaN||0} lida(s)`:""}${d.ultimaPag?" · parou na "+d.ultimaPag:""}${nm?" · "+nm+" grifo(s)":""}</div>
       ${tot?`<div class="bar"><i style="width:${pct}%"></i></div>`:""}
     </div>
     <button class="ib" style="color:#64748B" onclick="event.stopPropagation();editarDoc('${d.id}')">⋯</button>
@@ -411,7 +424,7 @@ async function baixarPacote(){if(!PACOTE)return;const itens=PACOTE.itens||[];
   pedirPersistencia();render();toast(`Pronto: ${n} nova(s)${pul?", "+pul+" já existia(m)":""}.`,4000);}
 
 // ─── BACKUP ──────────────────────────────────────────────────────────────────
-async function montarBackup(){const kv=(await all("kv")).filter(x=>x.k!=="drive");return {app:"projeto-aprovacao",tipo:"backup-leve",versaoApp:VERSAO,exportado:hoje(),docs:DOCS,marks:MARKS,pacotes:PACS,respostas:RESP,kv};}
+async function montarBackup(){const kv=(await all("kv")).filter(x=>x.k!=="drive");return {app:"projeto-aprovacao",tipo:"backup-leve",versaoApp:VERSAO,exportado:hoje(),docs:DOCS,marks:MARKS,notas:NOTAS,pacotes:PACS,respostas:RESP,kv};}
 async function exportar(){const b=await montarBackup();
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(b)],{type:"application/json"}));
   const d=new Date();a.download=`aprovacao-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}.json`;a.click();
@@ -420,6 +433,8 @@ document.getElementById("fileBk").addEventListener("change",async e=>{const f=e.
   try{const b=JSON.parse(await f.text());if(b.app!=="projeto-aprovacao")throw 0;
     let nd=0,nm=0;
     for(const d of b.docs||[]){const ex=DOCS.find(x=>x.id===d.id);if(!ex||(d.atualizado||"")>(ex.atualizado||"")){if(ex)Object.assign(ex,d);else{DOCS.push(d);nd++;}await put("docs",ex||d);}}
+    for(const n of b.notas||[]){const ex=NOTAS.find(x=>x.id===n.id);if(!ex||(n.atualizado||"")>(ex.atualizado||"")){await put("notas",n);if(ex)Object.assign(ex,n);else NOTAS.push(n);}}
+    for(const x of b.kv||[]){if(["historico","simHist"].includes(x.k)){const atual=await get("kv",x.k);const ids=new Set(((atual&&atual.v)||[]).map(i=>i.id));const v=((atual&&atual.v)||[]).concat((x.v||[]).filter(i=>!ids.has(i.id)));await put("kv",{k:x.k,v});if(x.k==="historico")HIST=v;else SIMHIST=v;}}
     for(const k of b.marks||[]){const ex=MARKS.find(x=>x.id===k.id);if(!ex||(k.atualizado||"")>(ex.atualizado||"")){await put("marks",k);if(ex)Object.assign(ex,k);else{MARKS.push(k);nm++;}}}
     for(const pc of b.pacotes||[]){if(!PACS.find(x=>x.id===pc.id)){await put("pacotes",pc);PACS.push(pc);}}
     let nr=0;for(const r of b.respostas||[]){if(!RESP.find(x=>x.id===r.id)){await put("respostas",r);RESP.push(r);nr++;}}
@@ -457,7 +472,7 @@ async function abrirLeitor(d,buf,pagina,markId){
   layout();
   // tamanhos reais das páginas (podem variar) sem travar a abertura
   (async()=>{for(let i=2;i<=pdf.numPages;i++){if(!R||R.pdf!==pdf)return;try{const pg=await pdf.getPage(i);const v=pg.getViewport({scale:1});if(Math.abs(v.width-R.pages[i].w)>1||Math.abs(v.height-R.pages[i].h)>1){R.pages[i].w=v.width;R.pages[i].h=v.height;dimPag(i);}}catch(e){}}})();
-  setMode("ler");renderCores();chip();
+  setMode("ler");renderCores();chip();toggleCad(false);const lE=document.getElementById("rLidas");if(lE)lE.textContent=(d.lidaN||0)+" lida(s)";
   const alvo=pagina||d.ultimaPag||1;
   requestAnimationFrame(()=>{irPara(alvo,markId);observar();});}
 function largura(){return Math.min(document.getElementById("pages").clientWidth-16,1400);}
@@ -505,7 +520,7 @@ window.addEventListener("popstate",()=>{if(document.getElementById("mo")){closeM
   if(document.querySelector(".side")){fecharSide();if(R)history.pushState({leitor:1},"");return;}if(R)fecharLeitor(true);});
 
 // ─── MARCAS ──────────────────────────────────────────────────────────────────
-function desenharMarcas(i){const p=R&&R.pages[i];if(!p)return;const ly=p.el.querySelector(".markLayer");
+function desenharMarcas(i){const p=R&&R.pages[i];if(!p)return;try{marcadoresNotas(i);}catch(e){}const ly=p.el.querySelector(".markLayer");
   const W=p.el.offsetWidth,H=p.el.offsetHeight;let h="";
   MARKS.filter(k=>k.docId===R.doc.id&&k.page===i).forEach(k=>{const c=corHex(k.cor);
     k.rects.forEach((r,j)=>{const st=`left:${r[0]*W}px;top:${r[1]*H}px;width:${r[2]*W}px;height:${r[3]*H}px;`;
@@ -574,7 +589,8 @@ function editarMarca(id){const k=MARKS.find(x=>x.id===id);if(!k)return;
     <div class="lbl">Cor</div><div class="row" id="mCores">${CORES.map(c=>`<button class="cor ${k.cor===c.id?"on":""}" data-c="${c.id}" style="background:${c.c}" title="${c.n}"></button>`).join("")}
       <button class="btn sec sm" id="mTipo" style="margin-left:auto">${k.tipo==="sub"?"Virar grifo":"Virar sublinhado"}</button></div>
     <div class="lbl">Observação</div><textarea id="mObs" placeholder="O que você quer lembrar sobre este trecho?">${esc(k.obs||"")}</textarea>
-    <div class="row" style="margin-top:14px"><button class="btn" style="flex:2" id="mOk">Salvar</button><button class="btn dng" style="flex:1" id="mDel">Apagar</button></div>`);
+    <div class="row" style="margin-top:14px"><button class="btn" style="flex:2" id="mOk">Salvar</button><button class="btn dng" style="flex:1" id="mDel">Apagar</button></div>
+    ${R?`<button class="btn sec" style="width:100%;margin-top:8px" onclick="levarGrifoCaderno('${k.id}')">📓 Levar este trecho ao caderno</button>`:""}`);
   let cor=k.cor,tipo=k.tipo;
   m.querySelectorAll("#mCores .cor").forEach(b=>b.onclick=()=>{cor=b.dataset.c;m.querySelectorAll("#mCores .cor").forEach(x=>x.classList.toggle("on",x===b));});
   m.querySelector("#mTipo").onclick=function(){tipo=tipo==="sub"?"grifo":"sub";this.textContent=tipo==="sub"?"Virar grifo":"Virar sublinhado";};
@@ -805,8 +821,15 @@ function iniciarSessao(pacId,modo,op){op=op||{};let pool=[];
   if(modo==="erros")pool=errosAtivos().map(x=>({pc:x.pc,q:x.q}));
   else{const pc=PACS.find(p=>p.id===pacId);if(!pc)return;
     const pri=q=>{const u=ultResp(q.id);if(!u)return 0;if(!u.acertou)return 1;if(u.confianca<=2)return 2;return 3;};
-    pool=embaralhar(pc.questoes).sort((a,b)=>pri(a)-pri(b)).map(q=>({pc,q}));}
-  pool=pool.slice(0,op.n||10);if(!pool.length){toast("Nada para responder aqui.");if(op.aoFim)op.aoFim([]);return;}
+    let qs=pc.questoes;
+    if(op.paginas){const S=new Set(op.paginas);qs=qs.filter(q=>S.has(pagQ(q)));}
+    else if(!op.todas&&!ehSim(pc)){const d=docDoPac(pc);if(d){const S=new Set(paginasLidas(d));const f=qs.filter(q=>S.has(pagQ(q)));
+      if(f.length<qs.length){const m=modal(`<h3>Revisão do que você já leu</h3><div class="hint">${f.length?`<b>${f.length}</b> de ${qs.length} questões cobrem as páginas que você já leu em <b>${esc(d.nome)}</b> (${S.size} de ${d.paginas||"?"} páginas).`:`Você ainda não leu as páginas cobertas por estas questões em <b>${esc(d.nome)}</b>.`}</div>
+        <div class="row" style="margin-top:14px">${f.length?`<button class="btn" style="flex:1" id="qL">Só do que li</button>`:""}<button class="btn sec" style="flex:1" id="qT">Todas as questões</button></div>`);
+        const l=m.querySelector("#qL");if(l)l.onclick=()=>{closeMo();iniciarSessao(pacId,modo,Object.assign({},op,{paginas:[...S]}));};
+        m.querySelector("#qT").onclick=()=>{closeMo();iniciarSessao(pacId,modo,Object.assign({},op,{todas:true}));};return;}}}
+    pool=embaralhar(qs).sort((a,b)=>pri(a)-pri(b)).map(q=>({pc,q}));}
+  pool=pool.slice(0,op.n||10);if(!pool.length){toast(op.paginas?"Nenhuma questão cobre as páginas lidas neste ciclo.":"Nada para responder aqui.",3500);if(op.aoFim)op.aoFim([]);return;}
   SES={aoFim:op.aoFim,itens:pool.map(x=>({...x,ordem:embaralhar(x.q.afirmativas.map((_,i)=>i))})),i:0,res:[],ini:Date.now()};
   history.pushState({quiz:1},"");document.getElementById("qz").classList.add("on");mostrarQuestao();}
 function fecharQuiz(semHist){const cb=SES&&SES.aoFim,rs=SES?SES.res:[];SES=null;if(cb)setTimeout(()=>cb(rs),50);const z=document.getElementById("qz");z.classList.remove("on");z.innerHTML="";if(!semHist&&history.state&&history.state.quiz)history.back();render();}
@@ -847,6 +870,7 @@ function mostrarFeedback(){const it=SES.itens[SES.i],q=it.q,r=it.r,z=document.ge
         <details class="fund"><summary>Fundamento: ${esc(fundTxt(a.fundamento))}</summary><div class="tr">“${esc(a.fundamento.trecho||"")}”</div>
           ${docDaFonte(it.pc,a.fundamento)?`<button class="btn sec sm" style="margin-top:6px" onclick="abrirFundamento('${docDaFonte(it.pc,a.fundamento).id}',${+a.fundamento.pagina||1})">📖 Abrir na apostila, pág. ${+a.fundamento.pagina||1}</button>`:""}</details></div>`;}).join("")}
     ${!r.acertou?`<div class="lbl">Por que errou? (opcional, ajuda a revisar)</div><div class="row" style="gap:6px">${CAUSAS.map(c=>`<button class="btn sm ${r.causa===c?"":"sec"}" onclick="causa('${c}')">${c}</button>`).join("")}</div>`:""}
+    <button class="btn sec" style="width:100%;margin-top:12px" onclick="novaNotaQuestao('${q.id}','${it.pc.id}')">📓 Anotar no caderno</button>
     <div class="lbl">Anotação (opcional)</div><textarea onchange="nota(this.value)" placeholder="O que você quer lembrar desta questão?">${esc(r.nota||"")}</textarea>
     <button class="btn" style="width:100%;margin-top:14px" onclick="proxima()">${SES.i+1<SES.itens.length?"Próxima questão →":"Ver resultado"}</button></div>`;
   z.scrollTop=0;}
@@ -914,12 +938,12 @@ function blocoHist(){if(!HIST.length)return "";const ult=HIST.slice(-5).reverse(
 async function iniciarGuia(docId,modo){const d=DOCS.find(x=>x.id===docId);if(!d)return;const pc=pacDoDoc(d);
   const m=modal(`<h3>Recuperação ativa</h3><div class="hint">Antes de abrir a apostila, escreva tudo o que você lembra sobre <b>${esc(d.nome)}</b>, sem consultar nada. Não tem certo ou errado: é para o cérebro buscar.</div>
     <div class="lbl">Tempo</div><div class="row"><button class="btn sec" style="flex:1" id="r5">5 min</button><button class="btn" style="flex:1" id="r10">10 min</button></div>`);
-  const go=async min=>{closeMo();G={id:uid(),docId,pacId:pc?pc.id:null,modo,etapas:planoEtapas(modo,!!pc,min),idx:0,inicio:hoje(),recup:"",dificuldades:"",acertos:0,questoes:0,pausado:false};
+  const go=async min=>{closeMo();G={id:uid(),docId,pacId:pc?pc.id:null,paginas:[],modo,etapas:planoEtapas(modo,!!pc,min),idx:0,inicio:hoje(),recup:"",dificuldades:"",acertos:0,questoes:0,pausado:false};
     PROX=null;comecarEtapa();};
   m.querySelector("#r5").onclick=()=>go(5);m.querySelector("#r10").onclick=()=>go(modo==="curto"?5:10);if(modo==="curto")m.querySelector("#r10").textContent="5 min (modo curto)";}
 async function comecarEtapa(){const e=G.etapas[G.idx];G.pausado=false;G.avisado=false;if(e.dur)G.fimEm=Date.now()+e.dur*1000;await salvarG();abrirGuia();
   if(e.tipo==="estudo")setTimeout(()=>abrirDoc(G.docId),400);
-  if(e.tipo==="questoes"){const n=e.n;setTimeout(()=>iniciarSessao(G.pacId,null,{n,aoFim:async rs=>{G.questoes=rs.length;G.acertos=rs.filter(r=>r.acertou).length;await avancar();}}),300);}}
+  if(e.tipo==="questoes"){const n=e.n;G.paginas=G.paginas||[];setTimeout(()=>iniciarSessao(G.pacId,null,{n,paginas:G.paginas,aoFim:async rs=>{G.questoes=rs.length;G.acertos=rs.filter(r=>r.acertou).length;await avancar();}}),300);}}
 async function avancar(){if(!G)return;if(G.idx<G.etapas.length-1){G.idx++;await comecarEtapa();}}
 function abrirGuia(){const z=document.getElementById("gs");if(!z.classList.contains("on")){z.classList.add("on");history.pushState({guia:1},"");}desenharGuia();}
 function fecharGuia(semHist){const z=document.getElementById("gs");if(!z.classList.contains("on"))return;z.classList.remove("on");z.innerHTML="";if(!semHist&&history.state&&history.state.guia)history.back();render();}
@@ -935,7 +959,7 @@ function desenharGuia(){if(!G)return;const z=document.getElementById("gs");const
     <button class="btn sec sm" style="margin-top:10px" onclick="if(confirm('Encerrar este bloco de estudo agora?'))avancar()">Encerrar o bloco antes</button>`;
   else if(e.tipo==="descanso")corpo=`<div class="gtit">☕ Descanso</div><div class="hint">Levante, beba água, olhe para longe. Nada de tela se puder.</div>
     <button class="btn sec" style="width:100%;margin-top:14px" onclick="avancar()">Pular o descanso</button>`;
-  else if(e.tipo==="questoes")corpo=`<div class="gtit">❓ Questões de fixação</div><div class="hint">${e.n} questões sobre o que você acabou de estudar.</div>
+  else if(e.tipo==="questoes")corpo=`<div class="gtit">❓ Questões de fixação</div><div class="hint">Até ${e.n} questões só das páginas que você leu neste ciclo (${(G.paginas||[]).length} página(s) lidas). Uma página conta como lida depois de ${LIDO_SEG} segundos na tela.</div>
     <button class="btn big" onclick="comecarEtapa()">Começar as questões</button>`;
   else{const min=Math.round((Date.now()-new Date(G.inicio).getTime())/60000);
     corpo=`<div class="gtit">🏁 Encerramento</div>
@@ -1038,7 +1062,8 @@ function resultadoSim(t){const pc=PACS.find(p=>p.id===t.pacId);if(!pc)return;con
             ${!a.verdadeira&&(marc||k>=0)&&a.correcao?`<div class="fbx">${esc(a.correcao)}</div>`:""}
             <details class="fund"><summary>Fundamento: ${esc(fundTxt(a.fundamento))}</summary><div class="tr">“${esc(a.fundamento.trecho||"")}”</div>
             ${docDaFonte({fonte:""},a.fundamento)?`<button class="btn sec sm" style="margin-top:6px" onclick="abrirDoc('${docDaFonte({fonte:""},a.fundamento).id}',${+a.fundamento.pagina||1})">📖 Abrir na apostila, pág. ${+a.fundamento.pagina||1}</button>`:""}</details></div>`;}).join("")}
-        <div class="hint" style="margin-top:6px">Você ${st}${r.conf?` · confiança ${r.conf}`:""}.</div></details>`;}).join("")}
+        <div class="hint" style="margin-top:6px">Você ${st}${r.conf?` · confiança ${r.conf}`:""}.</div>
+        <button class="btn sec sm" style="margin-top:6px" onclick="novaNotaQuestao('${q.id}','${pc.id}')">📓 Anotar no caderno</button></details>`;}).join("")}
     <div class="hint" style="margin-top:12px">Os erros também foram para o caderno de erros.</div>
     <button class="btn" style="width:100%;margin-top:12px" onclick="fecharSimTela()">Concluir</button></div>`;
   z.scrollTop=0;}
@@ -1048,7 +1073,7 @@ setInterval(()=>{if(!SIM)return;const s=(SIM.fimEm-Date.now())/1000;const el=doc
   if(s<=0&&!SIM.encerrando){SIM.encerrando=true;alarme();alert("Tempo esgotado. O simulado será entregue agora.");simEntregar(true);}},1000);
 
 // ─── MANUAL (aba ❔) ──────────────────────────────────────────────────────────
-const MANUAL="## Para que serve\n\nO Projeto Aprovação é um aplicativo de estudo guiado para concursos e provas baseados em normas, como as Instruções Normativas (INs) do CBMSC. Ele organiza o estudo e conduz cada sessão, para você gastar energia estudando e não decidindo o que fazer.\n\nO app junta, num lugar só, o que mais funciona para aprender de verdade:\n\n- **Recuperação ativa:** antes de abrir o material, você escreve o que lembra. Buscar na memória fixa muito mais do que reler.\n- **Estudo em blocos (Pomodoro):** 25 minutos de foco e 5 de descanso.\n- **Questões com fundamento:** cada resposta mostra o artigo, a página e o trecho da norma.\n- **Confiança:** você marca o quanto tem certeza antes de ver o gabarito. Acerto com pouca confiança é conhecimento frágil; erro com muita confiança é prioridade de revisão.\n- **Caderno de erros e simulados:** para revisar o que errou e medir o desempenho como numa prova.\n\nTudo fica salvo só no seu celular e funciona sem internet depois que o material está carregado.\n\n## Instalação\n\nO app funciona no navegador, mas precisa ser aberto pelo **Google Chrome** (no iPhone, pelo **Safari**). Outros navegadores, como o \"Internet\" da Samsung ou o navegador interno do WhatsApp, podem não instalar ou perder o que foi salvo.\n\n**Android (Chrome):**\n\n1. Copie o endereço `https://giuseppemarques.github.io/Aplicativos/estudo/` e cole na barra de endereço do Chrome.\n2. Toque nos três pontinhos no canto superior direito.\n3. Toque em **Instalar app** (ou **Adicionar à tela inicial**) e confirme.\n4. Abra sempre pelo ícone **Aprovação** que aparece na tela do celular.\n\n**iPhone (Safari):**\n\n1. Abra o endereço no Safari.\n2. Toque no botão de compartilhar (quadrado com seta para cima).\n3. Toque em **Adicionar à Tela de Início** e depois em **Adicionar**.\n\nNão use aba anônima: nela o navegador apaga tudo quando a aba fecha.\n\n## As abas do app\n\n- **🏠 Início:** mostra o próximo assunto e o botão para iniciar a sessão de estudo. Também mostra os últimos estudos feitos.\n- **📚 Biblioteca:** as apostilas (PDFs), organizadas por grupo, e a ligação com o Google Drive.\n- **❓ Questões:** pacotes de questões, caderno de erros e simulados.\n- **🖍 Grifos:** todos os grifos e observações reunidos para revisão.\n- **💾 Backup:** exportar e importar seus dados e ver o espaço usado.\n- **❔ Ajuda:** este manual.\n\n## Biblioteca: suas apostilas\n\n**Adicionar um PDF do celular:**\n\n1. Na Biblioteca, toque em **Adicionar PDF do celular** e escolha o arquivo (dá para escolher vários de uma vez).\n2. Confira o nome, escolha o grupo (por exemplo, \"Instruções Normativas\") e, se quiser, informe a versão.\n3. Deixe marcado **Guardar no app** (recomendado): a apostila abre com um toque e funciona sem internet. Desmarque só se faltar espaço; aí o app pede o arquivo do celular cada vez que abrir.\n4. Toque em **Adicionar**.\n\n**Nova versão de uma norma:** ao adicionar, escolha \"Sim, substitui\" a versão antiga. A antiga continua guardada e legível, com os grifos dela, em \"Versões anteriores\". A nova começa limpa.\n\n**Menu ⋯ de cada apostila:** renomear, trocar de grupo, marcar como vigente, liberar espaço (tirar o PDF do app mantendo os grifos) ou excluir.\n\n**Ligação com o Google Drive (opcional):** toque em **Conectar ao Drive** e entre com sua conta Google. O app cria no seu Drive a pasta **Projeto Aprovação** com:\n\n- **01 Materiais:** você coloca os PDFs, uma subpasta por matéria (o nome da subpasta vira o grupo).\n- **02 Resumos:** resumos e apostilas feitos pela IA.\n- **03 Questões:** pacotes de questões (.json).\n- **04 Backup:** backups enviados pelo app.\n\nDepois é só tocar em **Sincronizar** quando tiver internet. O app baixa só o que é novo e, se um PDF mudou no Drive, guarda a versão nova sem perder a antiga. A sincronização só acontece quando você toca no botão.\n\nO login do Google pode mostrar o aviso \"app não verificado\". Se aparecer \"acesso bloqueado\", peça ao responsável pelo app para liberar seu e-mail.\n\n## Leitor: ler, grifar e anotar\n\nToque numa apostila para abrir. Ela abre na página onde você parou.\n\n**Barra de cima:** voltar, número da página, **−** e **+** (tamanho), **🔍** buscar palavras, **🖍** lista de grifos da apostila.\n\n**Barra de baixo:**\n\n- **👆 Ler:** modo normal, para rolar as páginas.\n- **🖍 Grifar:** passe o dedo sobre o texto e o grifo fica marcado, pegando sempre a palavra inteira.\n- **U̲ Sublinhar:** igual, mas sublinha.\n- **Cores:** amarelo, verde, azul e rosa. Use cada cor com um sentido (por exemplo, amarelo para regra, rosa para exceção).\n\n**Observações:** no modo Ler, toque num grifo para escrever uma observação, trocar a cor, virar sublinhado ou apagar. Trecho com observação mostra um 📝.\n\n**Busca:** toque na 🔍, digite a palavra e toque em buscar no teclado. Toque num resultado para ir à página.\n\nSe a apostila for escaneada (foto de página), o app avisa e o grifo vira um retângulo desenhado sobre a página.\n\n## Sessão guiada\n\nÉ o coração do app. Na aba **Início**, toque em **▶ INICIAR ESTUDO**. O app conduz as etapas e avisa (vibração e som) quando cada tempo termina:\n\n1. **🧠 Recuperação ativa (5 ou 10 min):** escreva tudo o que lembra do assunto, sem consultar. Fica salvo sozinho.\n2. **📖 Estudo 1 (25 min):** a apostila abre sozinha, com o cronômetro no canto. Leia, grife e anote.\n3. **☕ Descanso (5 min).**\n4. **📖 Estudo 2 (25 min).**\n5. **☕ Descanso (5 min).**\n6. **❓ Questões de fixação:** 10 questões do assunto (se houver pacote).\n7. **🏁 Encerramento:** o app mostra o que você escreveu no início para comparar com o que estudou. Anote o que não lembrava e conclua.\n\n**Tenho menos tempo hoje:** 5 min de recuperação, 1 bloco de 25 min e 5 questões.\n\n**Trocar assunto:** escolhe outra apostila. Por padrão o app sugere a que está há mais tempo sem estudo.\n\n**Pausar e retomar:** use ⏸ no cronômetro. Se fechar o app, o estudo continua de onde parou; no Início aparece **▶ CONTINUAR ESTUDO**. Quando o tempo acaba, você escolhe **Seguir** ou **+5 min**.\n\nO alarme só toca com o app aberto na tela. Com o celular bloqueado, o aviso aparece quando você voltar.\n\n## Questões de fixação\n\nNa aba **❓ Questões**, cada pacote mostra quantas questões tem, quantas você respondeu e o percentual de acerto. Toque em **Responder** para uma sessão de até 10 questões: primeiro as que você nunca respondeu, depois as que errou.\n\n**Como responder:**\n\n1. Toque na afirmativa **verdadeira**.\n2. Nas outras abre um campo para escrever a correção (opcional, mas ajuda a fixar).\n3. Marque a **confiança** de 1 (muito baixa) a 5 (muito alta). É obrigatória.\n4. Toque em **Finalizar questão**.\n\n**Correção:** cada afirmativa mostra se é verdadeira ou falsa, a sua correção e a correção esperada. Se você escreveu uma correção, avalie se acertou, acertou em parte ou errou. Toque em **Fundamento** para ver o artigo, a página e o trecho da norma, e em **📖 Abrir na apostila** para ir direto ao ponto. Se errou, marque a causa (desconhecimento, esquecimento, interpretação, desatenção etc.) e, se quiser, uma anotação.\n\n**Caderno de erros (📕):** reúne automaticamente os erros e os acertos com confiança baixa (1 ou 2). Toque em **Revisar** para refazer essas questões. Quando você acerta com confiança, a questão sai do caderno.\n\n**Importar pacote:** toque em **Importar pacote de questões** e escolha o arquivo .json. Com o Drive ligado, os pacotes da pasta 03 Questões chegam ao tocar em Sincronizar. Questões sem fundamento ou com gabarito inválido entram bloqueadas.\n\n## Simulados\n\nFicam em **❓ Questões → 📝 Simulados**. São provas no estilo de banca, com alternativas de A a E e uma só correta, misturando todo o conteúdo. O ideal é fazer depois de estudar todas as apostilas; o app avisa quantas ainda faltam.\n\n**Durante a prova:**\n\n- O cronômetro fica no topo e fica vermelho nos últimos 5 minutos. Quando o tempo acaba, o simulado é entregue sozinho.\n- Use **Anterior** e **Próxima**, ou a grade de números para pular para qualquer questão. As respondidas ficam azuis.\n- Dá para trocar a resposta até entregar. Toque de novo na alternativa para deixar em branco.\n- A confiança é opcional e não muda a nota.\n- Se fechar o app, a prova continua de onde parou, com o tempo correndo.\n\n**Resultado:** nota em percentual, acertos, tempo gasto, desempenho por documento (para ver onde está mais fraco) e a revisão de cada questão com gabarito, explicação e fundamento. Os erros vão para o caderno de erros. As tentativas ficam guardadas para acompanhar a evolução.\n\n## Grifos, backup e espaço\n\n**Aba 🖍 Grifos:** junta todos os grifos e observações. Filtre por apostila, por cor ou só os que têm observação. Toque num grifo para abrir a apostila naquele ponto.\n\n**Backup (aba 💾):** como tudo fica só no celular, faça backup com frequência:\n\n- **Exportar backup:** gera um arquivo leve com grifos, observações, respostas, histórico e simulados (sem os PDFs). Guarde no Drive ou no WhatsApp.\n- **Enviar backup para o Drive:** com o Drive ligado, envia para a pasta 04 Backup.\n- **Importar backup:** restaura os dados. Depois, adicione de novo os mesmos PDFs: o app reconhece cada um e recoloca os grifos no lugar.\n\n**Espaço usado:** mostra quanto o app ocupa. Instalado na tela inicial, o armazenamento fica protegido e o navegador não apaga as apostilas sozinho.\n\n## Material preparado pela IA\n\nO app não tem inteligência artificial dentro; ele lê o que a IA prepara. O caminho é:\n\n1. Coloque os PDFs na pasta **01 Materiais** do Drive.\n2. Peça a uma IA (Claude, ChatGPT ou outra) para gerar resumos e questões. Na pasta **Projeto Aprovação** do Drive há o arquivo **INSTRUCOES_PARA_A_IA.md** com as regras e o formato: entregue esse arquivo junto com o PDF para a IA.\n3. A IA coloca os pacotes em **03 Questões** (ou você baixa o .json e importa).\n4. No app, toque em **Sincronizar**.\n\nRegras que a IA deve seguir: usar só o material da pasta, citar documento, página, artigo e o trecho original em cada afirmativa, e não incluir questão sem fundamento. No Claude, a skill **gerar-questoes-aprovacao** faz isso automaticamente, por capítulo ou em simulado.\n\n## Problemas comuns\n\n- **O app sumiu os dados:** provavelmente foi aberto em outro navegador, em aba anônima, ou os dados do Chrome foram limpos. Importe o último backup.\n- **Não aparece \"Instalar app\":** confira se está no Chrome (não no navegador do WhatsApp). Se mesmo assim não aparecer, use \"Adicionar à tela inicial\".\n- **Versão antiga do app:** feche a aba e abra de novo. Instalado, ele se atualiza sozinho quando há internet.\n- **\"Acesso bloqueado\" no login do Google:** o e-mail precisa ser liberado pelo responsável pelo app. Enquanto isso, use os PDFs e os .json baixados no celular.\n- **Grifo não pega o texto:** confira se está no modo Grifar. Se a apostila for escaneada, o grifo é feito como retângulo.\n- **Questão bloqueada:** faltou fundamento ou o gabarito está inválido no pacote. Peça para a IA gerar de novo.\n\n**Limitações:** não há ditado por voz nem escrita à mão; o alarme do cronômetro só toca com o app aberto; os dados não passam sozinhos de um celular para outro (use o backup).\n";
+const MANUAL="## Para que serve\n\nO Projeto Aprovação é um aplicativo de estudo guiado para concursos e provas baseados em normas, como as Instruções Normativas (INs) do CBMSC. Ele organiza o estudo e conduz cada sessão, para você gastar energia estudando e não decidindo o que fazer.\n\nO app junta, num lugar só, o que mais funciona para aprender de verdade:\n\n- **Recuperação ativa:** antes de abrir o material, você escreve o que lembra. Buscar na memória fixa muito mais do que reler.\n- **Estudo em blocos (Pomodoro):** 25 minutos de foco e 5 de descanso.\n- **Questões com fundamento:** cada resposta mostra o artigo, a página e o trecho da norma.\n- **Confiança:** você marca o quanto tem certeza antes de ver o gabarito. Acerto com pouca confiança é conhecimento frágil; erro com muita confiança é prioridade de revisão.\n- **Caderno de erros e simulados:** para revisar o que errou e medir o desempenho como numa prova.\n\nTudo fica salvo só no seu celular e funciona sem internet depois que o material está carregado.\n\n## Instalação\n\nO app funciona no navegador, mas precisa ser aberto pelo **Google Chrome** (no iPhone, pelo **Safari**). Outros navegadores, como o \"Internet\" da Samsung ou o navegador interno do WhatsApp, podem não instalar ou perder o que foi salvo.\n\n**Android (Chrome):**\n\n1. Copie o endereço `https://giuseppemarques.github.io/Aplicativos/estudo/` e cole na barra de endereço do Chrome.\n2. Toque nos três pontinhos no canto superior direito.\n3. Toque em **Instalar app** (ou **Adicionar à tela inicial**) e confirme.\n4. Abra sempre pelo ícone **Aprovação** que aparece na tela do celular.\n\n**iPhone (Safari):**\n\n1. Abra o endereço no Safari.\n2. Toque no botão de compartilhar (quadrado com seta para cima).\n3. Toque em **Adicionar à Tela de Início** e depois em **Adicionar**.\n\nNão use aba anônima: nela o navegador apaga tudo quando a aba fecha.\n\n## As abas do app\n\n- **🏠 Início:** mostra o próximo assunto e o botão para iniciar a sessão de estudo. Também mostra os últimos estudos feitos.\n- **📚 Biblioteca:** as apostilas (PDFs), organizadas por grupo, e a ligação com o Google Drive.\n- **❓ Questões:** pacotes de questões, caderno de erros e simulados.\n- **📓 Caderno:** um caderno de anotações por matéria, com os grifos e o comparativo entre o que a IA considerou importante e o que você grifou.\n- **💾 Backup:** exportar e importar seus dados e ver o espaço usado.\n- **❔ Ajuda:** este manual.\n\n## Biblioteca: suas apostilas\n\n**Adicionar um PDF do celular:**\n\n1. Na Biblioteca, toque em **Adicionar PDF do celular** e escolha o arquivo (dá para escolher vários de uma vez).\n2. Confira o nome, escolha o grupo (por exemplo, \"Instruções Normativas\") e, se quiser, informe a versão.\n3. Deixe marcado **Guardar no app** (recomendado): a apostila abre com um toque e funciona sem internet. Desmarque só se faltar espaço; aí o app pede o arquivo do celular cada vez que abrir.\n4. Toque em **Adicionar**.\n\n**Nova versão de uma norma:** ao adicionar, escolha \"Sim, substitui\" a versão antiga. A antiga continua guardada e legível, com os grifos dela, em \"Versões anteriores\". A nova começa limpa.\n\n**Menu ⋯ de cada apostila:** renomear, trocar de grupo, marcar como vigente, liberar espaço (tirar o PDF do app mantendo os grifos) ou excluir.\n\n**Ligação com o Google Drive (opcional):** toque em **Conectar ao Drive** e entre com sua conta Google. O app cria no seu Drive a pasta **Projeto Aprovação** com:\n\n- **01 Materiais:** você coloca os PDFs, uma subpasta por matéria (o nome da subpasta vira o grupo).\n- **02 Resumos:** resumos e apostilas feitos pela IA.\n- **03 Questões:** pacotes de questões (.json).\n- **04 Backup:** backups enviados pelo app.\n\nDepois é só tocar em **Sincronizar** quando tiver internet. O app baixa só o que é novo e, se um PDF mudou no Drive, guarda a versão nova sem perder a antiga. A sincronização só acontece quando você toca no botão.\n\nO login do Google pode mostrar o aviso \"app não verificado\". Se aparecer \"acesso bloqueado\", peça ao responsável pelo app para liberar seu e-mail.\n\n## Leitor: ler, grifar e anotar\n\nToque numa apostila para abrir. Ela abre na página onde você parou.\n\n**Barra de cima:** voltar, número da página e quantas páginas você já leu, **−** e **+** (tamanho), **🔍** buscar palavras, **🖍** lista de grifos da apostila e **📓** caderno.\n\n**Páginas lidas:** uma página conta como lida depois de 20 segundos na tela. É isso que o app usa para mostrar até onde você chegou e para escolher as questões de revisão. Passar rápido pelas páginas não conta.\n\n**Barra de baixo:**\n\n- **👆 Ler:** modo normal, para rolar as páginas.\n- **🖍 Grifar:** passe o dedo sobre o texto e o grifo fica marcado, pegando sempre a palavra inteira.\n- **U̲ Sublinhar:** igual, mas sublinha.\n- **Cores:** amarelo, verde, azul e rosa. Use cada cor com um sentido (por exemplo, amarelo para regra, rosa para exceção).\n\n**Observações:** no modo Ler, toque num grifo para escrever uma observação, trocar a cor, virar sublinhado ou apagar. Trecho com observação mostra um 📝. Na mesma janela, **📓 Levar este trecho ao caderno** copia o trecho para o caderno da matéria, vinculado ao grifo.\n\n**Busca:** toque na 🔍, digite a palavra e toque em buscar no teclado. Toque num resultado para ir à página.\n\nSe a apostila for escaneada (foto de página), o app avisa e o grifo vira um retângulo desenhado sobre a página.\n\n## Sessão guiada\n\nÉ o coração do app. Na aba **Início**, toque em **▶ INICIAR ESTUDO**. O app conduz as etapas e avisa (vibração e som) quando cada tempo termina:\n\n1. **🧠 Recuperação ativa (5 ou 10 min):** escreva tudo o que lembra do assunto, sem consultar. Fica salvo sozinho.\n2. **📖 Estudo 1 (25 min):** a apostila abre sozinha, com o cronômetro no canto. Leia, grife e anote.\n3. **☕ Descanso (5 min).**\n4. **📖 Estudo 2 (25 min).**\n5. **☕ Descanso (5 min).**\n6. **❓ Questões de fixação:** até 10 questões **só das páginas que você leu neste ciclo**. Se o trecho lido não tiver questões, o app avisa e segue.\n7. **🏁 Encerramento:** o app mostra o que você escreveu no início para comparar com o que estudou. Anote o que não lembrava e conclua.\n\n**Tenho menos tempo hoje:** 5 min de recuperação, 1 bloco de 25 min e 5 questões.\n\n**Trocar assunto:** escolhe outra apostila. Por padrão o app sugere a que está há mais tempo sem estudo.\n\n**Pausar e retomar:** use ⏸ no cronômetro. Se fechar o app, o estudo continua de onde parou; no Início aparece **▶ CONTINUAR ESTUDO**. Quando o tempo acaba, você escolhe **Seguir** ou **+5 min**.\n\nO alarme só toca com o app aberto na tela. Com o celular bloqueado, o aviso aparece quando você voltar.\n\n## Questões de fixação\n\nNa aba **❓ Questões**, cada pacote mostra quantas questões tem, quantas você respondeu e o percentual de acerto. Toque em **Responder** para uma sessão de até 10 questões: primeiro as que você nunca respondeu, depois as que errou. Essa é a **revisão do que você já leu**: o app oferece só as questões das páginas lidas até agora (ou, se preferir, todas).\n\n**Como responder:**\n\n1. Toque na afirmativa **verdadeira**.\n2. Nas outras abre um campo para escrever a correção (opcional, mas ajuda a fixar).\n3. Marque a **confiança** de 1 (muito baixa) a 5 (muito alta). É obrigatória.\n4. Toque em **Finalizar questão**.\n\n**Correção:** cada afirmativa mostra se é verdadeira ou falsa, a sua correção e a correção esperada. Se você escreveu uma correção, avalie se acertou, acertou em parte ou errou. Toque em **Fundamento** para ver o artigo, a página e o trecho da norma, e em **📖 Abrir na apostila** para ir direto ao ponto. Se errou, marque a causa (desconhecimento, esquecimento, interpretação, desatenção etc.) e, se quiser, uma anotação.\n\n**Caderno de erros (📕):** reúne automaticamente os erros e os acertos com confiança baixa (1 ou 2). Toque em **Revisar** para refazer essas questões. Quando você acerta com confiança, a questão sai do caderno.\n\n**Importar pacote:** toque em **Importar pacote de questões** e escolha o arquivo .json. Com o Drive ligado, os pacotes da pasta 03 Questões chegam ao tocar em Sincronizar. Questões sem fundamento ou com gabarito inválido entram bloqueadas.\n\n## Caderno por matéria\n\nCada matéria tem um caderno único de anotações, e cada anotação pode ficar vinculada ao ponto de onde veio.\n\n**Na apostila:** toque em **📓** na barra de cima. Com o aparelho **em pé**, o caderno abre embaixo da apostila; **deitado** (tablet ou celular na horizontal), abre ao lado. Escreva e toque em **Salvar**: a anotação fica vinculada à página e ao ponto onde você estava, e aparece um marcador 📓 na margem da página. Tocar no marcador abre a anotação; tocar no vínculo da anotação leva de volta à página.\n\n**Na questão:** na correção (e na revisão do simulado), toque em **📓 Anotar no caderno**. A anotação fica vinculada à questão; tocar no vínculo mostra a questão com o gabarito e o fundamento.\n\n**Aba 📓 Caderno:** escolha a matéria e use:\n\n- **Anotações:** todas as anotações da matéria, das mais novas para as mais antigas, com os vínculos. Dá para criar anotação sem vínculo, editar e apagar.\n- **Grifos:** todos os grifos e observações (as observações dos grifos continuam guardadas no próprio grifo).\n- **IA x seus grifos:** compara os trechos que a IA usou como fundamento das questões com o que você grifou. Mostra o percentual em comum, a lista de pontos da IA que você não grifou (com botão para ir à página) e quantos grifos seus estão fora desses pontos. Serve para conferir se você está marcando o essencial; não influencia a escolha das questões.\n\n## Simulados\n\nFicam em **❓ Questões → 📝 Simulados**. São provas no estilo de banca, com alternativas de A a E e uma só correta, misturando todo o conteúdo. O ideal é fazer depois de estudar todas as apostilas; o app avisa quantas ainda faltam.\n\n**Durante a prova:**\n\n- O cronômetro fica no topo e fica vermelho nos últimos 5 minutos. Quando o tempo acaba, o simulado é entregue sozinho.\n- Use **Anterior** e **Próxima**, ou a grade de números para pular para qualquer questão. As respondidas ficam azuis.\n- Dá para trocar a resposta até entregar. Toque de novo na alternativa para deixar em branco.\n- A confiança é opcional e não muda a nota.\n- Se fechar o app, a prova continua de onde parou, com o tempo correndo.\n\n**Resultado:** nota em percentual, acertos, tempo gasto, desempenho por documento (para ver onde está mais fraco) e a revisão de cada questão com gabarito, explicação e fundamento. Os erros vão para o caderno de erros. As tentativas ficam guardadas para acompanhar a evolução.\n\n## Backup e espaço\n\n**Grifos:** ficam em **📓 Caderno → Grifos**. Filtre por apostila, por cor ou só os que têm observação. Toque num grifo para abrir a apostila naquele ponto.\n\n**Backup (aba 💾):** como tudo fica só no celular, faça backup com frequência:\n\n- **Exportar backup:** gera um arquivo leve com grifos, observações, anotações do caderno, páginas lidas, respostas, histórico e simulados (sem os PDFs). Guarde no Drive ou no WhatsApp.\n- **Enviar backup para o Drive:** com o Drive ligado, envia para a pasta 04 Backup.\n- **Importar backup:** restaura os dados. Depois, adicione de novo os mesmos PDFs: o app reconhece cada um e recoloca os grifos no lugar.\n\n**Espaço usado:** mostra quanto o app ocupa. Instalado na tela inicial, o armazenamento fica protegido e o navegador não apaga as apostilas sozinho.\n\n## Material preparado pela IA\n\nO app não tem inteligência artificial dentro; ele lê o que a IA prepara. O caminho é:\n\n1. Coloque os PDFs na pasta **01 Materiais** do Drive.\n2. Peça a uma IA (Claude, ChatGPT ou outra) para gerar resumos e questões. Na pasta **Projeto Aprovação** do Drive há o arquivo **INSTRUCOES_PARA_A_IA.md** com as regras e o formato: entregue esse arquivo junto com o PDF para a IA.\n3. A IA coloca os pacotes em **03 Questões** (ou você baixa o .json e importa).\n4. No app, toque em **Sincronizar**.\n\nRegras que a IA deve seguir: usar só o material da pasta, citar documento, página, artigo e o trecho original em cada afirmativa, e não incluir questão sem fundamento. No Claude, a skill **gerar-questoes-aprovacao** faz isso automaticamente, por capítulo ou em simulado.\n\n## Problemas comuns\n\n- **O app sumiu os dados:** provavelmente foi aberto em outro navegador, em aba anônima, ou os dados do Chrome foram limpos. Importe o último backup.\n- **Não aparece \"Instalar app\":** confira se está no Chrome (não no navegador do WhatsApp). Se mesmo assim não aparecer, use \"Adicionar à tela inicial\".\n- **Versão antiga do app:** feche a aba e abra de novo. Instalado, ele se atualiza sozinho quando há internet.\n- **\"Acesso bloqueado\" no login do Google:** o e-mail precisa ser liberado pelo responsável pelo app. Enquanto isso, use os PDFs e os .json baixados no celular.\n- **Grifo não pega o texto:** confira se está no modo Grifar. Se a apostila for escaneada, o grifo é feito como retângulo.\n- **Questão bloqueada:** faltou fundamento ou o gabarito está inválido no pacote. Peça para a IA gerar de novo.\n\n**Limitações:** não há ditado por voz nem escrita à mão; o alarme do cronômetro só toca com o app aberto; os dados não passam sozinhos de um celular para outro (use o backup).\n";
 function mdInline(t){return esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>");}
 function mdHtml(md){const L=md.split("\n");let h="",lista=null,sec=0;const fecha=()=>{if(lista){h+=`</${lista}>`;lista=null;}};
   for(const raw of L){const l=raw.trimEnd();
@@ -1061,6 +1086,106 @@ function renderAjuda(){const tit=[...MANUAL.matchAll(/^## (.*)$/gm)].map(x=>x[1]
   return `<div class="card manual" style="padding:16px 18px"><h1 style="font-size:19px;margin:0 0 4px">Manual do Projeto Aprovação</h1><div class="hint">Versão ${VERSAO}. Toque num tópico para ir direto.</div>
     <ol class="sumario">${tit.map((t,i)=>`<li><a href="#aj${i}" onclick="event.preventDefault();document.getElementById('aj${i}').scrollIntoView({behavior:'smooth'})">${esc(t)}</a></li>`).join("")}</ol>
     ${mdHtml(MANUAL)}</div>`;}
+
+// ─── REGISTRO DE LEITURA ─────────────────────────────────────────────────────
+// Uma página conta como lida depois de LIDO_SEG segundos visível na tela.
+const LIDO_SEG=20;
+const paginasLidas=d=>d&&d.leitura?Object.keys(d.leitura).filter(p=>d.leitura[p]>=LIDO_SEG).map(Number):[];
+setInterval(()=>{if(!R||document.hidden||document.getElementById("mo"))return;const d=R.doc,p=paginaAtual();d.leitura=d.leitura||{};
+  d.leitura[p]=(d.leitura[p]||0)+1;
+  if(d.leitura[p]===LIDO_SEG){d.lidaN=paginasLidas(d).length;d.atualizado=hoje();put("docs",d);
+    if(G&&G.docId===d.id&&G.etapas[G.idx]&&G.etapas[G.idx].tipo==="estudo"){G.paginas=G.paginas||[];if(!G.paginas.includes(p)){G.paginas.push(p);salvarG();}}
+    const el=document.getElementById("rLidas");if(el)el.textContent=d.lidaN+" lida(s)";}
+  else if(d.leitura[p]%30===0)put("docs",d);},1000);
+const pagQ=q=>{const v=q.afirmativas.find(a=>a.verdadeira);return v&&v.fundamento?(+v.fundamento.pagina||0):0;};
+function docDoPac(pc){const q=pc.questoes&&pc.questoes[0];return docDaFonte(pc,q&&(q.afirmativas.find(a=>a.verdadeira)||q.afirmativas[0]).fundamento);}
+
+// ─── CADERNO POR MATÉRIA ─────────────────────────────────────────────────────
+let NOTAS=[],CAD_MAT="",CAD_ABERTO=false,CAD_VINC=null,CAD_FOCO="";
+function materias(){const s=new Set();DOCS.forEach(d=>d.grupo&&s.add(d.grupo));PACS.filter(p=>!ehSim(p)).forEach(p=>s.add(p.materia));NOTAS.forEach(n=>s.add(n.materia));return [...s].filter(Boolean).sort((a,b)=>a.localeCompare(b,"pt"));}
+function vincTxt(v){if(!v)return "";if(v.tipo==="apostila"){const d=DOCS.find(x=>x.id===v.docId);return `📖 ${d?d.nome:"(apostila)"} · pág. ${v.page}`;}
+  if(v.tipo==="questao")return `❓ Questão ${v.qid}${v.resumo?": "+v.resumo:""}`;return "";}
+function abrirVinc(v){if(!v)return;if(v.tipo==="apostila"){if(R&&R.doc.id===v.docId){irParaY(v.page,v.y);return;}abrirDoc(v.docId,v.page);setTimeout(()=>irParaY(v.page,v.y),900);}
+  else if(v.tipo==="questao")verQuestao(v.qid);}
+function irParaY(p,y){if(!R)return;irPara(p);if(y==null)return;const box=document.getElementById("pages"),el=R.pages[p]&&R.pages[p].el;if(el)box.scrollTop=Math.max(0,el.offsetTop+y*el.offsetHeight-box.clientHeight*0.3);}
+function notaCard(n,naoLeitor){const atual=R&&n.vinc&&n.vinc.docId===R.doc.id;
+  return `<div class="it nota ${CAD_FOCO===n.id?"foco":""}" id="nt-${n.id}" style="background:#fff;cursor:default${atual?";border-color:#93C5FD":""}">
+    <div class="pp">${fmtD(n.criado)}${n.atualizado&&n.atualizado!==n.criado?" · editada":""}</div>
+    <div style="white-space:pre-wrap">${esc(n.texto)}</div>
+    ${n.vinc?`<button class="vinc" onclick="abrirVinc(NOTAS.find(x=>x.id==='${n.id}').vinc)">${esc(vincTxt(n.vinc))}</button>`:""}
+    <div class="row" style="margin-top:6px;gap:6px"><button class="btn sec sm" onclick="editarNota('${n.id}')">Editar</button><button class="btn dng sm" onclick="apagarNota('${n.id}')">Apagar</button></div></div>`;}
+async function salvarNota(n){n.atualizado=hoje();if(!n.criado)n.criado=n.atualizado;await put("notas",n);if(!NOTAS.find(x=>x.id===n.id))NOTAS.push(n);
+  if(R&&n.vinc&&n.vinc.docId===R.doc.id)desenharMarcas(n.vinc.page);}
+function editarNota(id,novo){const n=id?NOTAS.find(x=>x.id===id):novo;if(!n)return;
+  const m=modal(`<h3>📓 ${id?"Editar anotação":"Nova anotação"}</h3><div class="hint">Caderno: <b>${esc(n.materia)}</b>${n.vinc?`<br>Vinculada a: ${esc(vincTxt(n.vinc))}`:""}</div>
+    <textarea id="nTx" style="min-height:160px;margin-top:10px" placeholder="Escreva sua anotação…">${esc(n.texto||"")}</textarea>
+    <div class="row" style="margin-top:12px"><button class="btn" style="flex:2" id="nOk">Salvar no caderno</button><button class="btn sec" style="flex:1" onclick="closeMo()">Cancelar</button></div>`);
+  setTimeout(()=>{const t=m.querySelector("#nTx");t.focus();t.selectionStart=t.value.length;},150);
+  m.querySelector("#nOk").onclick=async()=>{const tx=m.querySelector("#nTx").value.trim();if(!tx){alert("Escreva alguma coisa antes de salvar.");return;}n.texto=tx;await salvarNota(n);closeMo();toast("Salvo no caderno de "+n.materia);render();renderCadPainel();};}
+async function apagarNota(id){if(!confirm("Apagar esta anotação do caderno?"))return;const n=NOTAS.find(x=>x.id===id);await del("notas",id);NOTAS=NOTAS.filter(x=>x.id!==id);
+  if(R&&n&&n.vinc&&n.vinc.docId===R.doc.id)desenharMarcas(n.vinc.page);render();renderCadPainel();}
+function novaNotaQuestao(qid,pacId){const pc=PACS.find(p=>p.id===pacId);let q=null;PACS.forEach(p=>p.questoes.forEach(x=>{if(x.id===qid)q=x;}));if(!q)return;
+  const d=docDaFonte(pc||{fonte:""},(q.afirmativas.find(a=>a.verdadeira)||{}).fundamento);
+  editarNota(null,{id:uid(),materia:(d&&d.grupo)||(pc&&!ehSim(pc)?pc.materia:"Simulados"),texto:"",vinc:{tipo:"questao",qid,pacoteId:pacId,resumo:q.enunciado.slice(0,70)}});}
+function verQuestao(qid){let q=null,pc=null;PACS.forEach(p=>p.questoes.forEach(x=>{if(x.id===qid){q=x;pc=p;}}));if(!q){alert("Questão não encontrada (o pacote pode ter sido removido).");return;}
+  const m=modal(`<h3>${esc(pc.titulo||pc.assunto)}</h3><div class="qen" style="font-size:15px">${esc(q.enunciado)}</div>
+    ${q.afirmativas.map((a,j)=>`<div class="fb ${a.verdadeira?"v":"f"}"><div class="fbh"><b>${"ABCDEFG"[j]}</b>${a.verdadeira?" · CORRETA":""}</div><div>${esc(a.texto)}</div>${!a.verdadeira&&a.correcao?`<div class="fbx">${esc(a.correcao)}</div>`:""}<div class="hint" style="margin-top:4px">${esc(fundTxt(a.fundamento))}</div></div>`).join("")}
+    ${(()=>{const v=q.afirmativas.find(a=>a.verdadeira),d=v&&docDaFonte(pc,v.fundamento);return d?`<button class="btn sec" style="width:100%;margin-top:12px" onclick="closeMo();abrirDoc('${d.id}',${+v.fundamento.pagina||1})">📖 Abrir na apostila, pág. ${+v.fundamento.pagina||1}</button>`:"";})()}
+    <button class="btn" style="width:100%;margin-top:8px" onclick="closeMo()">Fechar</button>`);}
+
+// painel do caderno dentro do leitor (ao lado ou embaixo, conforme a posição do aparelho)
+function toggleCad(forcar){CAD_ABERTO=forcar!=null?forcar:!CAD_ABERTO;document.getElementById("rd").classList.toggle("cad",CAD_ABERTO);
+  if(CAD_ABERTO&&R){CAD_MAT=R.doc.grupo||CAD_MAT;renderCadPainel();}
+  setTimeout(()=>{if(R){const a=paginaAtual();layout();irPara(a);atualizarVisiveis();}},60);}
+function posAtual(){if(!R)return null;const p=paginaAtual(),box=document.getElementById("pages"),el=R.pages[p].el;
+  const y=Math.max(0,Math.min(1,(box.scrollTop+box.clientHeight*0.3-el.offsetTop)/el.offsetHeight));return {tipo:"apostila",docId:R.doc.id,page:p,y:+y.toFixed(3)};}
+function renderCadPainel(){const c=document.getElementById("cad");if(!c||!CAD_ABERTO)return;const mat=CAD_MAT||(R&&R.doc.grupo)||materias()[0]||"Geral";
+  const ns=NOTAS.filter(n=>n.materia===mat).sort((a,b)=>a.criado<b.criado?1:-1);
+  c.innerHTML=`<div class="sh"><span style="flex:1">📓 Caderno · ${esc(mat)}</span><button class="ib" style="color:#334155" onclick="toggleCad(false)">✕</button></div>
+    <div class="sb"><textarea id="cadTx" placeholder="Anotar… (fica vinculado à página onde você está)" style="min-height:90px">${esc(window._cadRasc||"")}</textarea>
+    <div class="row" style="margin-top:6px;align-items:center"><span class="hint" style="flex:1" id="cadVinc">${R?`Vínculo: pág. ${paginaAtual()}${CAD_VINC&&CAD_VINC.trecho?" · trecho grifado":""}`:""}</span><button class="btn sm" onclick="salvarCadPainel()">Salvar</button></div>
+    <div class="lbl">${ns.length} anotação(ões) neste caderno</div>${ns.map(n=>notaCard(n)).join("")||`<div class="hint">Nenhuma anotação ainda.</div>`}</div>`;
+  const t=document.getElementById("cadTx");t.oninput=()=>{window._cadRasc=t.value;};
+  if(CAD_FOCO){const el=document.getElementById("nt-"+CAD_FOCO);if(el)el.scrollIntoView({block:"center"});}}
+async function salvarCadPainel(){const t=document.getElementById("cadTx");const tx=(t.value||"").trim();if(!tx){toast("Escreva a anotação antes de salvar.");return;}
+  const v=CAD_VINC||posAtual();const n={id:uid(),materia:CAD_MAT||(R&&R.doc.grupo)||"Geral",texto:tx,vinc:v};CAD_VINC=null;window._cadRasc="";
+  await salvarNota(n);CAD_FOCO=n.id;renderCadPainel();toast("Anotação salva e marcada na página.");}
+setInterval(()=>{const el=document.getElementById("cadVinc");if(el&&R&&CAD_ABERTO&&!CAD_VINC)el.textContent="Vínculo: pág. "+paginaAtual();},1500);
+function levarGrifoCaderno(id){const k=MARKS.find(x=>x.id===id);if(!k||!R)return;closeMo();
+  CAD_VINC={tipo:"apostila",docId:k.docId,page:k.page,y:k.rects[0]?+k.rects[0][1].toFixed(3):0,markId:k.id,trecho:(k.texto||"").slice(0,200)};
+  window._cadRasc=`“${(k.texto||"").slice(0,300)}”\n`;toggleCad(true);setTimeout(()=>{const t=document.getElementById("cadTx");if(t){t.focus();t.selectionStart=t.value.length;}},200);}
+function marcadoresNotas(i){const p=R&&R.pages[i];if(!p)return;p.el.querySelectorAll(".nt-mk").forEach(x=>x.remove());
+  NOTAS.filter(n=>n.vinc&&n.vinc.tipo==="apostila"&&n.vinc.docId===R.doc.id&&n.vinc.page===i).forEach(n=>{const s=document.createElement("button");s.className="nt-mk";s.textContent="📓";
+    s.style.top=((n.vinc.y||0)*p.el.offsetHeight)+"px";s.title=n.texto.slice(0,60);s.onclick=e=>{e.stopPropagation();CAD_FOCO=n.id;CAD_MAT=n.materia;toggleCad(true);};p.el.appendChild(s);});}
+
+// ─── ABA CADERNO ─────────────────────────────────────────────────────────────
+let CAD_SUB="notas";
+function renderCad(){const ms=materias();if(!CAD_MAT||!ms.includes(CAD_MAT))CAD_MAT=ms[0]||"";
+  if(!ms.length)return `<div class="card"><div class="empty">Seu caderno aparece aqui, um por matéria.<br>Adicione apostilas na Biblioteca; depois, lendo, toque em <b>📓</b> para anotar. A anotação fica vinculada à página.</div></div>`;
+  const ns=NOTAS.filter(n=>n.materia===CAD_MAT).sort((a,b)=>a.criado<b.criado?1:-1);
+  let h=`<div class="card" style="padding:12px"><div class="lbl" style="margin-top:0">Matéria</div><select onchange="CAD_MAT=this.value;render()">${ms.map(m=>`<option ${m===CAD_MAT?"selected":""}>${esc(m)}</option>`).join("")}</select>
+    <div class="row" style="margin-top:10px;gap:6px">${[["notas","📓 Anotações"],["grifos","🖍 Grifos"],["ia","🎯 IA x seus grifos"]].map(([k,t])=>`<button class="btn sm ${CAD_SUB===k?"":"sec"}" onclick="CAD_SUB='${k}';render()">${t}</button>`).join("")}</div></div>`;
+  if(CAD_SUB==="grifos")return h+renderMarks();
+  if(CAD_SUB==="ia")return h+renderComparativo();
+  h+=`<button class="btn" style="width:100%;margin-bottom:12px" onclick="editarNota(null,{id:uid(),materia:CAD_MAT,texto:'',vinc:null})">＋ Nova anotação (sem vínculo)</button>`;
+  return h+(ns.map(n=>notaCard(n,true)).join("")||`<div class="empty">Nenhuma anotação em ${esc(CAD_MAT)}.<br>Na apostila, toque em 📓 para anotar vinculado à página; na correção de uma questão, use "📓 Anotar no caderno".</div>`);}
+// comparativo: pontos que a IA usou como fundamento das questões x o que você grifou
+function palavras(t){return new Set(semAcento(String(t||"")).replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(w=>w.length>3));}
+function pontosIA(d){const vistos=new Set(),out=[];PACS.forEach(pc=>pc.questoes.forEach(q=>q.afirmativas.forEach(a=>{const f=a.fundamento;if(!f||!f.trecho)return;
+  const dd=docDaFonte(ehSim(pc)?{fonte:""}:pc,f);if(!dd||dd.id!==d.id)return;const k=(+f.pagina||0)+"|"+semAcento(f.trecho).slice(0,80);if(vistos.has(k))return;vistos.add(k);
+  out.push({page:+f.pagina||0,trecho:f.trecho,disp:f.dispositivo||""});})));return out.sort((a,b)=>a.page-b.page);}
+function cobertoPorGrifo(pt,gs){const W=palavras(pt.trecho);if(!W.size)return false;return gs.some(g=>{if(Math.abs(g.page-pt.page)>1)return false;const G2=palavras(g.texto);let n=0;W.forEach(w=>G2.has(w)&&n++);return n/W.size>=0.3||n>=6;});}
+function renderComparativo(){const docs=DOCS.filter(d=>d.grupo===CAD_MAT&&d.vigente!==false);let h="";let algum=false;
+  docs.forEach(d=>{const pts=pontosIA(d);if(!pts.length)return;algum=true;const gs=MARKS.filter(k=>k.docId===d.id);
+    const cob=pts.filter(p=>cobertoPorGrifo(p,gs)),falt=pts.filter(p=>!cobertoPorGrifo(p,gs));
+    const fora=gs.filter(g=>!pts.some(p=>cobertoPorGrifo(p,[g]))).length;const pct=Math.round(100*cob.length/pts.length);
+    h+=`<div class="card" style="padding:12px 14px"><div style="font-weight:800">${esc(d.nome)}</div>
+      <div class="hint" style="margin:4px 0 8px">A IA usou <b>${pts.length}</b> pontos desta apostila como fundamento das questões. Você grifou <b>${cob.length}</b> deles (${pct}%). Grifos seus fora desses pontos: <b>${fora}</b>.</div>
+      <div class="bar" style="height:8px"><i style="width:${pct}%;background:${pct>=70?"#16A34A":pct>=40?"#F59E0B":"#DC2626"}"></i></div>
+      ${falt.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;color:#2B6CB0">Pontos da IA que você não grifou (${falt.length})</summary>
+        ${falt.map(p=>`<div class="it" style="margin-top:8px" onclick="abrirDoc('${d.id}',${p.page||1})"><div class="pp">Pág. ${p.page}${p.disp?" · "+esc(p.disp):""}</div>${esc(p.trecho.slice(0,220))}${p.trecho.length>220?"…":""}</div>`).join("")}</details>`:""}</div>`;});
+  if(!algum)h=`<div class="card"><div class="empty">Ainda não há questões ligadas às apostilas de ${esc(CAD_MAT)} para comparar.</div></div>`;
+  return `<div class="hint" style="margin-bottom:10px">Compara o que a IA considerou importante (os trechos que fundamentam as questões) com o que você grifou. Serve para conferir se você está marcando o essencial, não para escolher as questões.</div>`+h;}
 
 // ─── INÍCIO ──────────────────────────────────────────────────────────────────
 (async()=>{try{await dbOpen();await carregar();}catch(e){document.getElementById("main").innerHTML=`<div class="card"><div class="empty">Este navegador não permitiu guardar dados (${esc(e&&e.message)}). Abra pelo Chrome, fora da aba anônima.</div></div>`;return;}
