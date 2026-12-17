@@ -6,3 +6,9 @@ Sincroniza celular e computador pela pasta "Rota Rural" do Google Drive (só qua
 Não guarda CPF, renda, valores nem dados bancários.
 
 Link: https://giuseppemarques.github.io/Aplicativos/rota-rural.html
+
+## Caderno de Receitas (`receitas/index.html`)
+Receitas offline, com importação por PDF, legenda ou resposta da IA, e envio em PDF.
+Backup pela pasta "Caderno de Receitas" do Google Drive de cada pessoa (só quando toca no botão).
+
+Link: https://giuseppemarques.github.io/Aplicativos/receitas/
