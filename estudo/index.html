@@ -253,7 +253,7 @@ textarea{min-height:90px;resize:vertical}
 <script>
 "use strict";
 pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([document.getElementById("pdfw").textContent],{type:"text/javascript"}));
-const VERSAO="0.7.2";
+const VERSAO="0.7.3";
 const CORES=[{id:"am",c:"#FDE047",n:"Amarelo"},{id:"vd",c:"#86EFAC",n:"Verde"},{id:"az",c:"#93C5FD",n:"Azul"},{id:"rs",c:"#F9A8D4",n:"Rosa"}];
 const corHex=id=>(CORES.find(c=>c.id===id)||CORES[0]).c;
 
@@ -292,7 +292,7 @@ function modal(html){closeMo();const d=document.createElement("div");d.className
   d.addEventListener("click",e=>{if(e.target===d)closeMo();});document.body.appendChild(d);return d;}
 
 // ─── TELAS ───────────────────────────────────────────────────────────────────
-let VIEW="inicio",GRP_FECHADO=new Set(),VER_ANT=new Set(),PACOTE=null;
+let VIEW="inicio",GRP_ABERTO=new Set(),VER_ANT=new Set(),PACOTE=null;
 function setView(v){VIEW=v;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===(v==="erros"?"q":v)));render();}
 function render(){const m=document.getElementById("main");
   if(VIEW==="ajuda")m.innerHTML=renderAjuda();else if(VIEW==="inicio")m.innerHTML=renderInicio();else if(VIEW==="lib")m.innerHTML=renderLib();else if(VIEW==="q")m.innerHTML=renderQ();else if(VIEW==="erros")m.innerHTML=renderErros();else if(VIEW==="cad")m.innerHTML=renderCad();else if(VIEW==="marks")m.innerHTML=renderMarks();else m.innerHTML=renderCfg();
@@ -348,7 +348,7 @@ function renderLib(){
   Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt")).forEach(nome=>{
     const docs=g[nome].sort((a,b)=>rotulo(a,nome).localeCompare(rotulo(b,nome),"pt",{numeric:true}));
     const vig=docs.filter(d=>d.vigente!==false),ant=docs.filter(d=>d.vigente===false);
-    const fech=GRP_FECHADO.has(nome);
+    const fech=!GRP_ABERTO.has(nome);
     h+=`<div class="card"><div class="grp-h" onclick="togGrp('${esc(nome)}')" style="cursor:pointer"><span>${fech?"▸":"▾"} ${esc(nome)}</span><span style="font-size:12px;color:#64748B">${(()=>{const ap=vig.filter(d=>d.status==="aprovado").length,ia=vig.filter(d=>{const x=iaInfo(d);return x&&x.pronto;}).length,res=nome.indexOf("Resumos ·")===0;return res?vig.length:`${ia?`🤖 ${ia}/${vig.length} prontas · `:""}${ap?`✅ ${ap}/${vig.length}`:vig.length+" disciplina(s)"}`;})()}</span></div>`;
     if(!fech){h+=vig.map(d=>docLinha(d,nome)).join("");
       if(ant.length){const ab=VER_ANT.has(nome);
@@ -356,7 +356,7 @@ function renderLib(){
         if(ab)h+=ant.map(d=>docLinha(d,nome)).join("");}}
     h+=`</div>`;});
   return h;}
-function togGrp(n){GRP_FECHADO.has(n)?GRP_FECHADO.delete(n):GRP_FECHADO.add(n);render();}
+function togGrp(n){GRP_ABERTO.has(n)?GRP_ABERTO.delete(n):GRP_ABERTO.add(n);render();}
 function togAnt(n){VER_ANT.has(n)?VER_ANT.delete(n):VER_ANT.add(n);render();}
 
 let FILTRO={doc:"",cor:"",obs:false};
