@@ -253,7 +253,7 @@ textarea{min-height:90px;resize:vertical}
 <script>
 "use strict";
 pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([document.getElementById("pdfw").textContent],{type:"text/javascript"}));
-const VERSAO="0.7.3";
+const VERSAO="0.7.4";
 const CORES=[{id:"am",c:"#FDE047",n:"Amarelo"},{id:"vd",c:"#86EFAC",n:"Verde"},{id:"az",c:"#93C5FD",n:"Azul"},{id:"rs",c:"#F9A8D4",n:"Rosa"}];
 const corHex=id=>(CORES.find(c=>c.id===id)||CORES[0]).c;
 
@@ -292,7 +292,7 @@ function modal(html){closeMo();const d=document.createElement("div");d.className
   d.addEventListener("click",e=>{if(e.target===d)closeMo();});document.body.appendChild(d);return d;}
 
 // ─── TELAS ───────────────────────────────────────────────────────────────────
-let VIEW="inicio",GRP_ABERTO=new Set(),VER_ANT=new Set(),PACOTE=null;
+let VIEW="inicio",GRP_ABERTO=new Set(),Q_ABERTO=new Set(),VER_ANT=new Set(),PACOTE=null;
 function setView(v){VIEW=v;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v===(v==="erros"?"q":v)));render();}
 function render(){const m=document.getElementById("main");
   if(VIEW==="ajuda")m.innerHTML=renderAjuda();else if(VIEW==="inicio")m.innerHTML=renderInicio();else if(VIEW==="lib")m.innerHTML=renderLib();else if(VIEW==="q")m.innerHTML=renderQ();else if(VIEW==="erros")m.innerHTML=renderErros();else if(VIEW==="cad")m.innerHTML=renderCad();else if(VIEW==="marks")m.innerHTML=renderMarks();else m.innerHTML=renderCfg();
@@ -345,7 +345,8 @@ function renderLib(){
   h+=`</div>`;
   if(!DOCS.length)return h+`<div class="card"><div class="empty">Nenhuma apostila ainda.<br>Ligue ao Drive e toque em <b>Sincronizar</b>, ou use <b>Adicionar PDF do celular</b>.<br><br>A apostila fica guardada no app e abre com um toque, mesmo sem internet.</div></div>`;
   const g=grupos();
-  Object.keys(g).sort((a,b)=>a.localeCompare(b,"pt")).forEach(nome=>{
+  const ehR=n=>n.indexOf("Resumos · ")===0,base=n=>ehR(n)?n.slice(10):n;
+  Object.keys(g).sort((a,b)=>base(a).localeCompare(base(b),"pt")||(ehR(a)-ehR(b))).forEach(nome=>{
     const docs=g[nome].sort((a,b)=>rotulo(a,nome).localeCompare(rotulo(b,nome),"pt",{numeric:true}));
     const vig=docs.filter(d=>d.vigente!==false),ant=docs.filter(d=>d.vigente===false);
     const fech=!GRP_ABERTO.has(nome);
@@ -357,6 +358,7 @@ function renderLib(){
     h+=`</div>`;});
   return h;}
 function togGrp(n){GRP_ABERTO.has(n)?GRP_ABERTO.delete(n):GRP_ABERTO.add(n);render();}
+function togQ(n){Q_ABERTO.has(n)?Q_ABERTO.delete(n):Q_ABERTO.add(n);render();}
 function togAnt(n){VER_ANT.has(n)?VER_ANT.delete(n):VER_ANT.add(n);render();}
 
 let FILTRO={doc:"",cor:"",obs:false};
@@ -834,8 +836,9 @@ function renderQ(){
   h+=cardSimulados()+histSimHtml();
   if(!PACS.filter(p=>!ehSim(p)).length)return h+`<div class="card"><div class="empty">Nenhum pacote de questões ainda.<br>Com o Drive ligado, a IA coloca os pacotes em <b>${GD_SUB.que}</b> e você toca em <b>Sincronizar</b> na Biblioteca.<br>Também dá para importar o arquivo .json do celular.</div></div>`;
   const porMat={};PACS.filter(p=>!ehSim(p)).forEach(p=>(porMat[p.materia]=porMat[p.materia]||[]).push(p));
-  Object.keys(porMat).sort().forEach(m=>{h+=`<div class="card"><div class="grp-h"><span>${esc(m)}</span></div>`;
-    porMat[m].sort((a,b)=>a.assunto.localeCompare(b.assunto,"pt",{numeric:true})).forEach(pc=>{const s=statsPac(pc);const pct=s.resp?Math.round(100*s.ac/s.resp):0;
+  Object.keys(porMat).sort((a,b)=>a.localeCompare(b,"pt")).forEach(m=>{const fech=!Q_ABERTO.has(m);const tq=porMat[m].reduce((t,pc)=>{const s=statsPac(pc);t.tot+=s.tot;t.resp+=s.resp;return t;},{tot:0,resp:0});
+    h+=`<div class="card"><div class="grp-h" onclick="togQ('${esc(m)}')" style="cursor:pointer"><span>${fech?"▸":"▾"} ${esc(m)}</span><span style="font-size:12px;color:#64748B">${porMat[m].length} disciplina(s) · ${tq.resp}/${tq.tot}</span></div>`;
+    if(!fech)porMat[m].sort((a,b)=>a.assunto.localeCompare(b.assunto,"pt",{numeric:true})).forEach(pc=>{const s=statsPac(pc);const pct=s.resp?Math.round(100*s.ac/s.resp):0;
       h+=`<div class="doc"><div class="ic">❓</div><div style="flex:1;min-width:0"><div class="t">${esc(pc.assunto)}${pc.bloqueadas?`<span class="badge b-miss">${pc.bloqueadas} bloqueada(s)</span>`:""}</div>
         <div class="m">${s.tot} questão(ões) · ${s.resp} respondida(s)${s.resp?` · ${pct}% de acerto`:""}</div>
         <div class="bar"><i style="width:${s.tot?100*s.resp/s.tot:0}%;background:${s.err?"#F59E0B":"#16A34A"}"></i></div></div>

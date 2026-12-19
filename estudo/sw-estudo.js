@@ -1,4 +1,4 @@
-const CACHE='aprovacao-v2';
+const CACHE='aprovacao-v3';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 // Stale-while-revalidate só para o app; os PDFs do pacote ficam no banco do app, não no cache.
