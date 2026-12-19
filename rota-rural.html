@@ -789,7 +789,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 <header>
   <svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="240" fill="#2e7048"/><path d="M50 360 Q256 300 462 360 L440 430 Q256 500 72 430Z" fill="#c9a43a"/><path d="M256 96c-56 0-100 44-100 98 0 74 100 166 100 166s100-92 100-166c0-54-44-98-100-98z" fill="#f4efe0"/><g fill="#c9a43a" stroke="#c9a43a" stroke-width="9" stroke-linecap="round"><path d="M256 268V150" fill="none"/><path d="M256 190c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 190c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 226c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 226c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 150c-6-10-6-22 0-32 6 10 6 22 0 32z"/></g></svg>
   <div><h1>Rota Rural</h1><small id="subtit">Contatos e oportunidades</small></div>
-  <span class="ver" id="versao">v1.3.0</span>
+  <span class="ver" id="versao">v1.3.1</span>
 </header>
 
 <main>
@@ -885,7 +885,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 //# sourceMappingURL=protomaps-leaflet.js.map</script>
 <script>
 'use strict';
-const VERSAO='1.3.0';
+const VERSAO='1.3.1';
 const CHAVE='rotarural_v1';
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -1293,7 +1293,10 @@ function centralizarTodos(){const l=S.contatos.filter(temLoc).map(c=>[c.lat,c.ln
 function verNoMapa(id){const c=contato(id);irAba('vMapa');setTimeout(()=>{mapa.setView([c.lat,c.lng],16)},120)}
 // Mantém a tela acesa enquanto o GPS está ligado (com a tela apagada o GPS do navegador para)
 let telaLock=null;
-function manterTelaAcesa(){if(!navigator.wakeLock||telaLock)return;navigator.wakeLock.request('screen').then(l=>{telaLock=l;l.addEventListener('release',()=>{telaLock=null})}).catch(()=>{})}
+const TELA_KEY='rotarural_tela_acesa';
+function telaAcesaLigada(){try{return localStorage.getItem(TELA_KEY)!=='0'}catch(e){return true}}
+function setTelaAcesa(v){try{localStorage.setItem(TELA_KEY,v?'1':'0')}catch(e){}if(v&&gpsWatch!==null)manterTelaAcesa();else soltarTela()}
+function manterTelaAcesa(){if(!telaAcesaLigada()||!navigator.wakeLock||telaLock)return;navigator.wakeLock.request('screen').then(l=>{telaLock=l;l.addEventListener('release',()=>{telaLock=null})}).catch(()=>{})}
 function soltarTela(){try{if(telaLock){telaLock.release();telaLock=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gpsWatch!==null)manterTelaAcesa()});
 function alternarGps(force){
@@ -1422,7 +1425,7 @@ function renderMais(){
   '<div class="acoes"><button class="pri" onclick="exportarBackup()">⬆️ Salvar backup</button><button onclick="$(\'fileJson\').click()">⬇️ Restaurar backup</button></div></div>';
   h+='<h2>📊 Planilha</h2><div class="card"><p class="muted" style="margin-top:0">Para cadastrar vários contatos de uma vez: baixe o modelo, preencha no Excel ou no Google Planilhas, salve como <b>CSV</b> e importe aqui. Quem já está cadastrado (mesmo telefone ou mesmo nome) não é duplicado: a planilha só completa o que estiver em branco.</p>'+
   '<div class="acoes"><button onclick="baixarModeloCsv()">📄 Baixar modelo</button><button class="pri" onclick="$(\'fileCsv\').click()">📥 Importar planilha</button><button onclick="exportarCsv()">📤 Exportar contatos</button></div></div>';
-  h+='<h2>🛣️ Trajetos gravados</h2><div class="card"><p class="muted" style="margin-top:0">Enquanto o GPS (📍) estiver ligado, o app grava o caminho em trechos, no mesmo formato do Vistoria. Quando a tela apaga e volta, o salto não vira linha reta. Servirá de base para navegação.</p><div>'+trajLista().length+' trajeto(s) · '+trajKmTotal().toFixed(1).replace('.',',')+' km</div><label class="chkl"><input type="checkbox" '+(trajAutoLigado()?'checked':'')+' onchange="try{localStorage.setItem(TRAJ_OPT,this.checked?\'1\':\'0\')}catch(e){}"> Gravar automaticamente com o GPS ligado</label><div class="acoes"><button class="peq" onclick="trajExportar()">⬆️ Exportar trajetos</button><button class="peq perigo" onclick="trajApagarTudo()">Apagar</button></div></div>';
+  h+='<h2>🛣️ Trajetos gravados</h2><div class="card"><p class="muted" style="margin-top:0">Enquanto o GPS (📍) estiver ligado, o app grava o caminho em trechos, no mesmo formato do Vistoria. Quando a tela apaga e volta, o salto não vira linha reta. Servirá de base para navegação.</p><div>'+trajLista().length+' trajeto(s) · '+trajKmTotal().toFixed(1).replace('.',',')+' km</div><label class="chkl"><input type="checkbox" '+(telaAcesaLigada()?'checked':'')+' onchange="setTelaAcesa(this.checked)"> 🔆 Manter a tela acesa durante a gravação (GPS ligado)</label><label class="chkl"><input type="checkbox" '+(trajAutoLigado()?'checked':'')+' onchange="try{localStorage.setItem(TRAJ_OPT,this.checked?\'1\':\'0\')}catch(e){}"> Gravar automaticamente com o GPS ligado</label><div class="acoes"><button class="peq" onclick="trajExportar()">⬆️ Exportar trajetos</button><button class="peq perigo" onclick="trajApagarTudo()">Apagar</button></div></div>';
   h+='<h2>⚙️ Ajustes</h2><div class="card">'+
   '<label>Seu nome (vai no fim das mensagens do WhatsApp; deixe em branco para não assinar)</label><input id="cfNome" value="'+esc(c.nome)+'" onchange="S.config.nome=this.value.trim();salvar()">'+
   '<label>Avisar da janela de crédito com quantos dias de antecedência</label><input type="number" min="0" max="120" value="'+c.janelaCusteio+'" onchange="S.config.janelaCusteio=+this.value||45;salvar()">'+
