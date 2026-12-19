@@ -789,7 +789,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 <header>
   <svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="240" fill="#2e7048"/><path d="M50 360 Q256 300 462 360 L440 430 Q256 500 72 430Z" fill="#c9a43a"/><path d="M256 96c-56 0-100 44-100 98 0 74 100 166 100 166s100-92 100-166c0-54-44-98-100-98z" fill="#f4efe0"/><g fill="#c9a43a" stroke="#c9a43a" stroke-width="9" stroke-linecap="round"><path d="M256 268V150" fill="none"/><path d="M256 190c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 190c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 226c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 226c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 150c-6-10-6-22 0-32 6 10 6 22 0 32z"/></g></svg>
   <div><h1>Rota Rural</h1><small id="subtit">Contatos e oportunidades</small></div>
-  <span class="ver" id="versao">v1.3.2</span>
+  <span class="ver" id="versao">v1.4.0</span>
 </header>
 
 <main>
@@ -821,6 +821,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
         <button id="btBase" onclick="trocarBase()" style="display:none" title="Trocar mapa">📦</button>
         <button onclick="abrirRota()" title="Rota de visitas">🚗</button>
         <button id="btTraj" onclick="alternarTrajMapa()" title="Trajetos gravados">🛣️</button>
+        <button id="btDest" onclick="alternarDestinoMapa()" title="Ir para um ponto do mapa">🎯</button>
       </div>
     </div>
   </section>
@@ -887,7 +888,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 //# sourceMappingURL=protomaps-leaflet.js.map</script>
 <script>
 'use strict';
-const VERSAO='1.3.2';
+const VERSAO='1.4.0';
 const CHAVE='rotarural_v1';
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -1270,7 +1271,7 @@ function initMapa(){
   aplicarBase();
   L.control.zoom({position:'bottomleft'}).addTo(mapa);
   camMarc=L.layerGroup().addTo(mapa);
-  mapa.on('click',e=>{if(!modoMarcar)return;modoMarcar=false;rascunho.lat=+e.latlng.lat.toFixed(6);rascunho.lng=+e.latlng.lng.toFixed(6);rascunho.locOrigem='manual';$('banner').classList.remove('on');atualizarBanner();toast('Local marcado');desenharForm()});
+  mapa.on('click',e=>{if(modoDestino){definirDestinoMapa(e.latlng);return}if(!modoMarcar)return;modoMarcar=false;rascunho.lat=+e.latlng.lat.toFixed(6);rascunho.lng=+e.latlng.lng.toFixed(6);rascunho.locOrigem='manual';$('banner').classList.remove('on');atualizarBanner();toast('Local marcado');desenharForm()});
   if(comLoc.length>1)setTimeout(centralizarTodos,100);
 }
 function iconeContato(c){
@@ -1321,17 +1322,22 @@ function irPara(id){
   alvoId=id;fecharModal();irAba('vMapa');alternarGps(true);
   setTimeout(()=>{if(posAtual)mapa.fitBounds([[posAtual.lat,posAtual.lng],[c.lat,c.lng]],{padding:[60,60]});else mapa.setView([c.lat,c.lng],15);atualizarBanner()},150);
 }
-function pararNav(){alvoId=null;if(linhaDir){mapa.removeLayer(linhaDir);linhaDir=null}$('banner').classList.remove('on')}
+function pararNav(){alvoId=null;alvoTemp=null;limparGuia();$('banner').classList.remove('on')}
 function atualizarBanner(){
   if(modoMarcar||!mapa)return;const b=$('banner');
-  if(!alvoId){b.classList.remove('on');if(linhaDir){mapa.removeLayer(linhaDir);linhaDir=null}return}
-  const c=contato(alvoId);if(!c){pararNav();return}
-  let h='<div class="row"><div class="grow"><b>🧭 '+esc(c.nome)+'</b><div class="muted">'+esc(c.comunidade||'')+'</div>';
-  if(posAtual){const d=dist(posAtual.lat,posAtual.lng,c.lat,c.lng),r=rumo(posAtual.lat,posAtual.lng,c.lat,c.lng);
-    h+='<div style="font-size:18px;margin-top:4px"><b>'+fmtDist(d)+'</b> ao '+cardinal(r)+' <span class="muted" style="font-size:12px">(linha reta)</span></div>'+(d<60?'<div style="color:var(--verde2);font-weight:700">Você chegou! 🎉</div>':'')+'</div><span class="seta" style="transform:rotate('+Math.round(r)+'deg)">⬆</span>';
-    const ll=[[posAtual.lat,posAtual.lng],[c.lat,c.lng]];if(linhaDir)linhaDir.setLatLngs(ll);else linhaDir=L.polyline(ll,{color:'#c9a43a',weight:4,dashArray:'8 8'}).addTo(mapa);
+  if(!alvoId){b.classList.remove('on');limparGuia();return}
+  const a=alvoInfo();if(!a){pararNav();return}const c=a.c;
+  let h='<div class="row"><div class="grow"><b>🧭 '+esc(a.nome)+'</b><div class="muted">'+esc(a.sub)+'</div>';
+  if(posAtual){
+    const ll=[posAtual.lat,posAtual.lng],al=[a.lat,a.lng],d=dist(ll[0],ll[1],al[0],al[1]),r=rumo(ll[0],ll[1],al[0],al[1]);
+    guiaCalcular(ll,al,alvoId);
+    const pelas=guiaR&&!guiaR.semMalha,pr=gvProgresso(ll),tot=pr&&GV.S?pr.rest:(guiaR?guiaR.total:d),px=gvProx();
+    h+='<div style="font-size:18px;margin-top:4px"><b>'+fmtDist(tot)+'</b> '+(pelas?'pelas trilhas gravadas':'ao '+cardinal(r)+' <span class="muted" style="font-size:12px">(linha reta)</span>')+'</div>';
+    if(px)h+='<div style="font-weight:700;margin-top:2px">'+px.m.seta+' '+px.m.texto+' em '+fmtDist(px.d)+'</div>';
+    if(d<60){h+='<div style="color:var(--verde2);font-weight:700">Você chegou! 🎉</div>';if(guiaChegou!==alvoId){guiaChegou=alvoId;gvFalar('Você chegou ao destino.')}}
+    h+='</div><span class="seta" style="transform:rotate('+Math.round(r)+'deg)">⬆</span>';
   }else h+='<div class="muted">Aguardando o GPS...</div></div>';
-  h+='</div><div class="acoes">'+(naRota(c.id)&&!S.rota.paradas.find(p=>p.id===c.id).feita?'<button class="peq pri" onclick="paradaFeita(\''+c.id+'\')">✔ Visita feita · próxima</button>':'')+'<button class="peq" onclick="verContato(\''+c.id+'\')">Abrir contato</button><button class="peq" onclick="pararNav()">Encerrar</button></div>';
+  h+='</div><div class="acoes">'+(c&&naRota(c.id)&&!S.rota.paradas.find(p=>p.id===c.id).feita?'<button class="peq pri" onclick="paradaFeita(\''+c.id+'\')">✔ Visita feita · próxima</button>':'')+(c?'<button class="peq" onclick="verContato(\''+c.id+'\')">Abrir contato</button>':'')+'<button class="peq" onclick="gvAlternarVoz();atualizarBanner()">'+(GV.voz?'🔊 Voz':'🔇 Voz')+'</button><button class="peq" onclick="pararNav()">Encerrar</button></div>';
   b.innerHTML=h;b.classList.add('on');
 }
 /* ---------- mapa de SC offline (.pmtiles), mesmo método do Vistoria ---------- */
@@ -1761,6 +1767,215 @@ function abrirSug(manter){
       '<div class="acoes"><button class="peq pri" onclick="sugUsar('+jsA(r.id)+')">Usar esta rota</button><button class="peq" onclick="sugDescartar('+jsA(r.id)+')">Descartar</button></div></div>';
   });
   abrirModal(h);
+}
+/* =========================================================
+   GUIA PELAS TRILHAS GRAVADAS + VOZ (mesmo método do Vistoria e do Rastro)
+   ========================================================= */
+var GUIA_SNAP=7,GUIA_PONTE=15,GUIA_PASSO=12;
+function haversineM(a,b,c,d){return dist(a,b,c,d)}
+var _guiaGrafo=null,_guiaGrafoKey='';
+function guiaGrafo(){
+  const l=trajLista();const key=l.length+':'+l.reduce((s,t)=>s+(t.pontosGPS?t.pontosGPS.length:0),0);
+  if(_guiaGrafoKey===key)return _guiaGrafo;
+  const pls=[];l.forEach(t=>trajSegmentos(t.pontosGPS).forEach(sg=>pls.push(sg.map(q=>[q.lat,q.lng]))));
+  _guiaGrafoKey=key;_guiaGrafo=pls.length?guiaConstruir(pls):null;return _guiaGrafo;
+}
+function guiaConstruir(pls){
+  var lat0=pls[0][0][0],lng0=pls[0][0][1],kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
+  var m={lat0:lat0,lng0:lng0,kx:kx,ky:ky,nodes:[]};
+  m.proj=function(ll){return[(ll[1]-lng0)*kx,(ll[0]-lat0)*ky];};
+  m.inv=function(x,y){return[lat0+y/ky,lng0+x/kx];};
+  var CS=15,grid={};
+  function cel(x,y){return Math.floor(x/CS)+','+Math.floor(y/CS);}
+  function achar(x,y,r){
+    var cx=Math.floor(x/CS),cy=Math.floor(y/CS),best=-1,bd=r*r;
+    for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++){
+      var l=grid[(cx+dx)+','+(cy+dy)];if(!l)continue;
+      for(var i=0;i<l.length;i++){var n=m.nodes[l[i]],d2=(n.x-x)*(n.x-x)+(n.y-y)*(n.y-y);if(d2<bd){bd=d2;best=l[i];}}
+    }
+    return best;
+  }
+  function novo(x,y,s){var id=m.nodes.length;m.nodes.push({x:x,y:y,s:[s],adj:[]});var k=cel(x,y);(grid[k]=grid[k]||[]).push(id);return id;}
+  function liga(a,b){
+    if(a===b)return;var A=m.nodes[a],B=m.nodes[b];
+    for(var i=0;i<A.adj.length;i++)if(A.adj[i][0]===b)return;
+    var d=Math.sqrt((A.x-B.x)*(A.x-B.x)+(A.y-B.y)*(A.y-B.y));A.adj.push([b,d]);B.adj.push([a,d]);
+  }
+  pls.forEach(function(pl,si){
+    var prev=-1,ant=null;
+    pl.forEach(function(ll){
+      var q=m.proj(ll),pts=[];
+      if(ant){
+        var L2=Math.sqrt((q[0]-ant[0])*(q[0]-ant[0])+(q[1]-ant[1])*(q[1]-ant[1]));
+        if(L2>400){prev=-1;pts=[q];}
+        else{var n=Math.max(1,Math.ceil(L2/GUIA_PASSO));for(var k=1;k<=n;k++)pts.push([ant[0]+(q[0]-ant[0])*k/n,ant[1]+(q[1]-ant[1])*k/n]);}
+      }else pts=[q];
+      pts.forEach(function(pt){
+        var id=achar(pt[0],pt[1],GUIA_SNAP);
+        if(id<0)id=novo(pt[0],pt[1],si);else if(m.nodes[id].s.indexOf(si)<0)m.nodes[id].s.push(si);
+        if(prev>=0)liga(prev,id);prev=id;
+      });
+      ant=q;
+    });
+  });
+  // cruzamentos: liga pontos próximos vindos de trilhas diferentes
+  m.nodes.forEach(function(a,i){
+    var cx=Math.floor(a.x/CS),cy=Math.floor(a.y/CS);
+    for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++){
+      var l=grid[(cx+dx)+','+(cy+dy)];if(!l)continue;
+      l.forEach(function(j){
+        if(j<=i)return;var b=m.nodes[j];
+        if((a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y)>GUIA_PONTE*GUIA_PONTE)return;
+        if(a.s.some(function(s){return b.s.indexOf(s)>=0;}))return;
+        liga(i,j);
+      });
+    }
+  });
+  return m;
+}
+function guiaDijkstra(m,s){
+  var n=m.nodes.length,dist=new Float64Array(n),prev=new Int32Array(n),h=[];
+  for(var i=0;i<n;i++){dist[i]=Infinity;prev[i]=-1;}
+  function push(d,i){h.push([d,i]);var k=h.length-1;while(k>0){var p=(k-1)>>1;if(h[p][0]<=h[k][0])break;var t=h[p];h[p]=h[k];h[k]=t;k=p;}}
+  function pop(){var top=h[0],last=h.pop();if(h.length){h[0]=last;var k=0;for(;;){var l=2*k+1,r=l+1,mn=k;if(l<h.length&&h[l][0]<h[mn][0])mn=l;if(r<h.length&&h[r][0]<h[mn][0])mn=r;if(mn===k)break;var t=h[mn];h[mn]=h[k];h[k]=t;k=mn;}}return top;}
+  dist[s]=0;push(0,s);
+  while(h.length){
+    var c=pop();if(c[0]>dist[c[1]])continue;var a=m.nodes[c[1]];
+    for(var j=0;j<a.adj.length;j++){var e=a.adj[j],nd=c[0]+e[1];if(nd<dist[e[0]]){dist[e[0]]=nd;prev[e[0]]=c[1];push(nd,e[0]);}}
+  }
+  return{dist:dist,prev:prev};
+}
+function guiaProximos(m,x,y,raio){
+  var r=[];m.nodes.forEach(function(n,i){var d=Math.sqrt((n.x-x)*(n.x-x)+(n.y-y)*(n.y-y));if(d<=raio)r.push([d,i]);});
+  r.sort(function(a,b){return a[0]-b[0];});return r;
+}
+function guiaMetros(pts){var t=0;for(var i=1;i<pts.length;i++)t+=haversineM(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]);return t;}
+// caminho de 'de' até 'para': {graf:[latlng] sobre trilhas, ini:[..], fim:[..], total, fora}
+function guiaTracar(de,para){
+  var m=guiaGrafo();
+  var reta={todos:[de,para],graf:[],ini:[de,para],fim:[],total:haversineM(de[0],de[1],para[0],para[1]),fora:haversineM(de[0],de[1],para[0],para[1]),semMalha:true};
+  if(!m)return reta;
+  var s=m.proj(de),t=m.proj(para);
+  var ini=guiaProximos(m,s[0],s[1],150)[0];if(!ini)return reta;
+  var D=guiaDijkstra(m,ini[1]),cands=guiaProximos(m,t[0],t[1],250),melhor=-1,mc=Infinity;
+  cands.forEach(function(c){var tot=D.dist[c[1]]+c[0]*5;if(D.dist[c[1]]<Infinity&&tot<mc){mc=tot;melhor=c[1];}});
+  if(melhor<0)return reta;
+  var ids=[];for(var k=melhor;k!==-1;k=D.prev[k])ids.push(k);ids.reverse();
+  var graf=ids.map(function(i){return m.inv(m.nodes[i].x,m.nodes[i].y);});
+  var a=[de,graf[0]],b=[graf[graf.length-1],para];
+  var fora=guiaMetros(a)+guiaMetros(b);
+  return{todos:[de].concat(graf,[para]),graf:graf,ini:a,fim:b,total:guiaMetros(graf)+fora,fora:fora,semMalha:false};
+}
+function guiaFmt(m){return m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':Math.max(10,Math.round(m/10)*10)+' m';}
+/* ---------- voz e curva a curva (mesmo método do Vistoria) ---------- */
+var GV={voz:true,key:'guia_voz',S:null,cum:null,man:[],prog:0,anunc:{},kx:0,ky:0,lat0:0,lng0:0};
+function gvCarregar(key){GV.key=key;try{GV.voz=localStorage.getItem(key)!=='0';}catch(e){GV.voz=true;}}
+function gvFalaDist(m){
+  if(m>=1000){var k=Math.round(m/100)/10;return k===1?'um quilômetro':String(k).replace('.',',')+' quilômetros';}
+  return (m>=150?Math.round(m/50)*50:Math.round(m/10)*10)+' metros';
+}
+function gvFalar(txt){
+  if(!GV.voz||!window.speechSynthesis)return;
+  try{
+    window.speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';u.rate=1;
+    var vs=window.speechSynthesis.getVoices?window.speechSynthesis.getVoices():[];
+    var v=vs.filter(function(x){return /^pt[-_]BR/i.test(x.lang);})[0]||vs.filter(function(x){return /^pt/i.test(x.lang);})[0];
+    if(v)u.voice=v;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function gvAlternarVoz(){
+  GV.voz=!GV.voz;try{localStorage.setItem(GV.key,GV.voz?'1':'0');}catch(e){}
+  if(!GV.voz&&window.speechSynthesis){try{window.speechSynthesis.cancel();}catch(e){}}else gvFalar('Voz ligada.');
+}
+function gvRumo(a,b){return (Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI+360)%360;}
+function gvPrepararRota(pts){
+  GV.S=null;GV.man=[];GV.prog=0;GV.anunc={};if(!pts||pts.length<2)return;
+  GV.lat0=pts[0][0];GV.lng0=pts[0][1];GV.kx=111320*Math.cos(GV.lat0*Math.PI/180);GV.ky=110540;
+  var P=pts.map(function(q){return[(q[1]-GV.lng0)*GV.kx,(q[0]-GV.lat0)*GV.ky];});
+  var S=[P[0].slice()],resto=10;
+  for(var i=1;i<P.length;i++){
+    var a=P[i-1],b=P[i],L2=Math.sqrt((b[0]-a[0])*(b[0]-a[0])+(b[1]-a[1])*(b[1]-a[1])),pos=resto;
+    while(pos<=L2){S.push([a[0]+(b[0]-a[0])*pos/L2,a[1]+(b[1]-a[1])*pos/L2]);pos+=10;}
+    resto=pos-L2;
+  }
+  var u=P[P.length-1],l=S[S.length-1];if(Math.abs(u[0]-l[0])+Math.abs(u[1]-l[1])>1)S.push(u.slice());
+  GV.S=S;GV.cum=[0];
+  for(var j=1;j<S.length;j++)GV.cum.push(GV.cum[j-1]+Math.sqrt((S[j][0]-S[j-1][0])*(S[j][0]-S[j-1][0])+(S[j][1]-S[j-1][1])*(S[j][1]-S[j-1][1])));
+  GV.man=gvManobras(S);
+}
+function gvManobras(S){
+  var n=S.length,man=[],K=3,i=K;
+  function delta(k){var hi=gvRumo(S[k-K],S[k]),ho=gvRumo(S[k],S[k+K]);var d=ho-hi;while(d>180)d-=360;while(d<-180)d+=360;return d;}
+  while(i<n-K){
+    if(Math.abs(delta(i))>=40){
+      var pico=i,pd=delta(i),j=i;
+      while(j<n-K&&Math.abs(delta(j))>=40){if(Math.abs(delta(j))>Math.abs(pd)){pd=delta(j);pico=j;}j++;}
+      var ad=Math.abs(pd),lado=pd>0?'direita':'esquerda',tipo=ad>=135?'retorno':(ad>=60?'vire':'leve');
+      man.push({id:man.length,k:pico,delta:pd,tipo:tipo,
+        texto:tipo==='retorno'?'faça o retorno':(tipo==='leve'?'vire levemente à '+lado:'vire à '+lado),
+        seta:tipo==='retorno'?'↩':(tipo==='leve'?(pd>0?'↗':'↖'):(pd>0?'↱':'↰'))});
+      i=j+1;
+    }else i++;
+  }
+  return man;
+}
+// avança o progresso sobre o caminho; devolve {rest, desvio} em metros
+function gvProgresso(ll){
+  if(!GV.S)return null;
+  var x=(ll[1]-GV.lng0)*GV.kx,y=(ll[0]-GV.lat0)*GV.ky,best=GV.prog,bd=Infinity,fim=Math.min(GV.S.length-1,GV.prog+80);
+  for(var i=GV.prog;i<=fim;i++){var d=Math.sqrt((GV.S[i][0]-x)*(GV.S[i][0]-x)+(GV.S[i][1]-y)*(GV.S[i][1]-y));if(d<bd){bd=d;best=i;}}
+  if(bd<60)GV.prog=best;
+  return{rest:GV.cum[GV.cum.length-1]-GV.cum[GV.prog],desvio:bd};
+}
+function gvProx(){
+  if(!GV.S)return null;
+  for(var i=0;i<GV.man.length;i++)if(GV.cum[GV.man[i].k]>GV.cum[GV.prog]+3)return{m:GV.man[i],d:GV.cum[GV.man[i].k]-GV.cum[GV.prog]};
+  return null;
+}
+function gvAnunciar(){
+  var p=gvProx();if(!p)return;var pm=p.m,d=p.d;
+  var a=GV.anunc[pm.id]||(GV.anunc[pm.id]={});
+  if(d<=40){if(!a.c){a.a=a.b=a.c=1;gvFalar('Agora, '+pm.texto+'.');try{if(navigator.vibrate)navigator.vibrate(200);}catch(e){}}}
+  else if(d<=150){if(!a.b){a.a=a.b=1;gvFalar('Em '+gvFalaDist(d)+', '+pm.texto+'.');}}
+  else if(d<=400){if(!a.a){a.a=1;gvFalar('Em '+gvFalaDist(d)+', '+pm.texto+'.');}}
+}
+
+gvCarregar('rotarural_guia_voz');
+let alvoTemp=null,modoDestino=false,guiaR=null,guiaChave='',guiaUlt=0,guiaFalou='',guiaChegou='';
+function alvoInfo(){
+  if(alvoTemp&&alvoId==='__ponto')return{lat:alvoTemp.lat,lng:alvoTemp.lng,nome:alvoTemp.nome,sub:'',c:null};
+  const c=contato(alvoId);return c?{lat:c.lat,lng:c.lng,nome:c.nome,sub:c.comunidade||'',c}:null;
+}
+function limparGuia(){if(linhaDir&&mapa){mapa.removeLayer(linhaDir)}linhaDir=null;guiaR=null;guiaChave='';GV.S=null}
+function desenharGuia(){
+  if(!mapa||!guiaR)return;if(linhaDir)mapa.removeLayer(linhaDir);
+  const g=L.layerGroup();
+  if(guiaR.graf.length>1)L.polyline(guiaR.graf,{color:'#0A84FF',weight:6,opacity:.9}).addTo(g);
+  [guiaR.ini,guiaR.fim].forEach(l=>{if(l&&l.length>1&&guiaMetros(l)>5)L.polyline(l,{color:'#c9a43a',weight:4,dashArray:'8 8'}).addTo(g)});
+  g.addTo(mapa);linhaDir=g;
+}
+function guiaCalcular(ll,al,chave){
+  const agora=Date.now();let fora=true;
+  if(guiaR&&guiaChave===chave){if(guiaR.semMalha||!guiaR.graf.length)fora=false;else for(const q of guiaR.graf){if(dist(ll[0],ll[1],q[0],q[1])<40){fora=false;break}}}
+  const novo=!guiaR||guiaChave!==chave;
+  if(novo||(fora&&agora-guiaUlt>8000)||agora-guiaUlt>30000){
+    const recalc=!novo&&fora;
+    guiaR=guiaTracar(ll,al);guiaChave=chave;guiaUlt=agora;desenharGuia();gvPrepararRota(guiaR.todos);
+    if(recalc)gvFalar('Recalculando. '+gvFalaDist(guiaR.total)+' até o destino.');
+    else if(guiaFalou!==chave){guiaFalou=chave;gvFalar((guiaR.semMalha?'Sem trilhas gravadas aqui, seguindo em linha reta. ':'')+gvFalaDist(guiaR.total)+' até o destino.')}
+  }
+  gvProgresso(ll);gvAnunciar();
+}
+function alternarDestinoMapa(){
+  modoDestino=!modoDestino;$('btDest').classList.toggle('on',modoDestino);
+  if(modoDestino){irAba('vMapa');toast('Toque no mapa onde quer ir')}
+}
+function definirDestinoMapa(ll){
+  modoDestino=false;$('btDest').classList.remove('on');
+  alvoTemp={lat:ll.lat,lng:ll.lng,nome:'Ponto no mapa'};alvoId='__ponto';guiaR=null;guiaFalou='';guiaChegou='';
+  gvFalar('Guia iniciado.');alternarGps(true);atualizarBanner();
 }
 /* =========================================================
    SINCRONIZAR CELULAR <-> COMPUTADOR PELO GOOGLE DRIVE
