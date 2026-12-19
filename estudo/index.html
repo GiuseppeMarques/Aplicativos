@@ -253,7 +253,7 @@ textarea{min-height:90px;resize:vertical}
 <script>
 "use strict";
 pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([document.getElementById("pdfw").textContent],{type:"text/javascript"}));
-const VERSAO="0.7.0";
+const VERSAO="0.7.1";
 const CORES=[{id:"am",c:"#FDE047",n:"Amarelo"},{id:"vd",c:"#86EFAC",n:"Verde"},{id:"az",c:"#93C5FD",n:"Azul"},{id:"rs",c:"#F9A8D4",n:"Rosa"}];
 const corHex=id=>(CORES.find(c=>c.id===id)||CORES[0]).c;
 
@@ -909,7 +909,7 @@ async function autoav(ai,v){const it=SES.itens[SES.i];it.r.autoaval=it.r.autoava
 async function causa(c){const it=SES.itens[SES.i];it.r.causa=it.r.causa===c?"":c;await salvarR();const y=document.getElementById("qz").scrollTop;mostrarFeedback();document.getElementById("qz").scrollTop=y;}
 async function nota(t){const it=SES.itens[SES.i];it.r.nota=t;await salvarR();}
 function docDaFonte(pc,f){const norm=s=>semAcento(String(s||"")).replace(/\.pdf$/,"").replace(/\s+/g," ").trim();
-  const fonte=norm(pc.fonte);let d=DOCS.find(d=>d.vigente!==false&&fonte&&(norm(d.arquivo)===fonte||norm(d.nome)===fonte));
+  const fonte=norm(pc.fonte);let d=DOCS.find(d=>d.vigente!==false&&fonte&&(norm(d.arquivo)===fonte||norm(d.nome)===fonte||(d.cursos||[]).some(c=>norm(c.arquivo)===fonte)));
   if(!d&&f&&f.documento){const m=String(f.documento).match(/IN\s*0?(\d+)/i);if(m){const re=new RegExp("\\bIN\\s*0?"+m[1]+"\\b","i");d=DOCS.find(d=>d.vigente!==false&&re.test(d.nome));}}
   return d||null;}
 function abrirFundamento(docId,pag){abrirDoc(docId,pag);}
