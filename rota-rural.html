@@ -789,7 +789,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 <header>
   <svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="240" fill="#2e7048"/><path d="M50 360 Q256 300 462 360 L440 430 Q256 500 72 430Z" fill="#c9a43a"/><path d="M256 96c-56 0-100 44-100 98 0 74 100 166 100 166s100-92 100-166c0-54-44-98-100-98z" fill="#f4efe0"/><g fill="#c9a43a" stroke="#c9a43a" stroke-width="9" stroke-linecap="round"><path d="M256 268V150" fill="none"/><path d="M256 190c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 190c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 226c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 226c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 150c-6-10-6-22 0-32 6 10 6 22 0 32z"/></g></svg>
   <div><h1>Rota Rural</h1><small id="subtit">Contatos e oportunidades</small></div>
-  <span class="ver" id="versao">v1.4.0</span>
+  <span class="ver" id="versao" onclick="atualizarApp(false)" title="Toque para buscar atualização" style="cursor:pointer">v1.4.1</span>
 </header>
 
 <main>
@@ -888,7 +888,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 //# sourceMappingURL=protomaps-leaflet.js.map</script>
 <script>
 'use strict';
-const VERSAO='1.4.0';
+const VERSAO='1.4.1';
 const CHAVE='rotarural_v1';
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -1618,6 +1618,19 @@ function abrirRota(){
 let linhaRota=null;
 function verRotaMapa(){if(!S.rota)return;const l=S.rota.paradas.filter(p=>!p.feita).map(p=>contato(p.id)).filter(temLoc).map(c=>[c.lat,c.lng]);if(posAtual)l.unshift([posAtual.lat,posAtual.lng]);if(l.length)mapa.fitBounds(l,{padding:[50,50]})}
 
+/* ---------- atualização: compara a versão com a do servidor (sem cache); toque no número da versão para forçar ---------- */
+function atualizarApp(silencioso){
+  const el=$('versao');if(!el)return;
+  if(!silencioso)toast('Buscando atualização…');
+  fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
+    const m=t.match(/id="versao"[^>]*>(v[0-9.]+)</),nova=m?m[1]:null,atual=el.textContent.trim();
+    if(!nova||nova===atual){if(!silencioso)toast('Já está na versão mais recente ('+atual+')');return}
+    if(typeof traj!=='undefined'&&traj){toast('Há versão nova ('+nova+'). Desligue o GPS e toque no número da versão.');return}
+    const rs=navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations():Promise.resolve([]);
+    rs.then(l=>Promise.all(l.map(r=>r.unregister()))).then(()=>window.caches?caches.keys():[]).then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(()=>{toast('Atualizando para '+nova+'…');setTimeout(()=>location.replace(location.pathname+'?v='+nova.slice(1)+'-'+Date.now()),500)});
+  }).catch(()=>{if(!silencioso)toast('Sem internet para buscar a atualização')});
+}
+window.addEventListener('load',()=>{try{if(/[?&]v=/.test(location.search))history.replaceState(null,'',location.pathname)}catch(e){}setTimeout(()=>{if(navigator.onLine)atualizarApp(true)},2500)});
 /* =========================================================
    TRAJETO GRAVADO (mesmo formato do Vistoria Campo) e SUGESTÕES DE ROTAS
    ========================================================= */
