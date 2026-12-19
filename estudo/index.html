@@ -734,7 +734,7 @@ async function backupNoDrive(){if(!navigator.onLine){alert("Sem internet agora."
   catch(e){alert("Não consegui enviar o backup: "+e.message);}}
 function cardDrive(){
   if(!GD||!GD.raiz)return `<div class="card" style="padding:14px"><div style="font-weight:800;font-size:14.5px">☁️ Ligar ao Google Drive</div>
-    <div class="hint" style="margin-top:4px">O app cria a pasta <b>${GD_RAIZ}</b> no seu Drive. Você coloca os PDFs em <b>${GD_SUB.mat}</b> (uma subpasta por matéria) e a sua IA coloca resumos e questões nas outras pastas. Depois é só tocar em Sincronizar.</div>
+    <div class="hint" style="margin-top:4px">O app cria a pasta <b>${GD_RAIZ}</b> no seu Drive. Você coloca os PDFs em <b>${GD_SUB.mat}</b> (uma subpasta por curso ou matéria) e a sua IA coloca resumos e questões nas outras pastas. Depois é só tocar em Sincronizar.</div>
     <button class="btn" style="width:100%;margin-top:10px" ${GD_OCUP?"disabled":""} onclick="conectarDrive()">${GD_OCUP?esc(GD_MSG):"Conectar ao Drive"}</button></div>`;
   return `<div class="card" style="padding:12px 14px;display:flex;align-items:center;gap:10px">
     <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:14px">☁️ Drive: ${GD_RAIZ}</div>
