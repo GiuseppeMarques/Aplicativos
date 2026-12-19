@@ -780,6 +780,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 .leaflet-popup-content{margin:10px 12px;font-size:14px}
 .tit-mes{font-weight:700;color:var(--verde);margin:14px 2px 6px;font-size:14px;text-transform:uppercase;letter-spacing:.5px}
 .feita .nome{text-decoration:line-through;color:var(--cinza)}
+.chkl{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:15px}.chkl input{width:auto;margin:0}
 .chk{width:26px;height:26px;border-radius:50%;border:2px solid var(--verde2);background:#fff;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;padding:0}
 .chk.ok{background:var(--verde2)}
 </style>
@@ -788,7 +789,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 <header>
   <svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="240" fill="#2e7048"/><path d="M50 360 Q256 300 462 360 L440 430 Q256 500 72 430Z" fill="#c9a43a"/><path d="M256 96c-56 0-100 44-100 98 0 74 100 166 100 166s100-92 100-166c0-54-44-98-100-98z" fill="#f4efe0"/><g fill="#c9a43a" stroke="#c9a43a" stroke-width="9" stroke-linecap="round"><path d="M256 268V150" fill="none"/><path d="M256 190c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 190c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 226c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 226c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 150c-6-10-6-22 0-32 6 10 6 22 0 32z"/></g></svg>
   <div><h1>Rota Rural</h1><small id="subtit">Contatos e oportunidades</small></div>
-  <span class="ver" id="versao">v1.2.1</span>
+  <span class="ver" id="versao">v1.3.0</span>
 </header>
 
 <main>
@@ -817,6 +818,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
         <button onclick="abrirBaixarMapa()" title="Mapa sem internet">⬇️</button>
         <button id="btBase" onclick="trocarBase()" style="display:none" title="Trocar mapa">📦</button>
         <button onclick="abrirRota()" title="Rota de visitas">🚗</button>
+        <button id="btTraj" onclick="alternarTrajMapa()" title="Trajetos gravados">🛣️</button>
       </div>
     </div>
   </section>
@@ -883,7 +885,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 //# sourceMappingURL=protomaps-leaflet.js.map</script>
 <script>
 'use strict';
-const VERSAO='1.2.1';
+const VERSAO='1.3.0';
 const CHAVE='rotarural_v1';
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -1295,12 +1297,12 @@ function manterTelaAcesa(){if(!navigator.wakeLock||telaLock)return;navigator.wak
 function soltarTela(){try{if(telaLock){telaLock.release();telaLock=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gpsWatch!==null)manterTelaAcesa()});
 function alternarGps(force){
-  if(gpsWatch!==null&&!force){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;soltarTela();$('btGps').classList.remove('on');if(marcEu){mapa.removeLayer(marcEu);marcEu=null}return}
+  if(gpsWatch!==null&&!force){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;soltarTela();trajFinalizar();$('btGps').classList.remove('on');if(marcEu){mapa.removeLayer(marcEu);marcEu=null}return}
   if(gpsWatch!==null)return;
   if(!navigator.geolocation){toast('GPS indisponível');return}
-  $('btGps').classList.add('on');manterTelaAcesa();let primeiro=true;
+  $('btGps').classList.add('on');manterTelaAcesa();trajIniciar();let primeiro=true;
   gpsWatch=navigator.geolocation.watchPosition(p=>{
-    posAtual={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
+    posAtual={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};trajPonto(p);
     if(mapa){if(!marcEu)marcEu=L.marker([posAtual.lat,posAtual.lng],{icon:L.divIcon({className:'',html:'<div class="eu"></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:1000}).addTo(mapa);else marcEu.setLatLng([posAtual.lat,posAtual.lng]);
       if(primeiro&&!alvoId)mapa.setView([posAtual.lat,posAtual.lng],Math.max(mapa.getZoom(),14));}
     primeiro=false;atualizarBanner();
@@ -1420,6 +1422,7 @@ function renderMais(){
   '<div class="acoes"><button class="pri" onclick="exportarBackup()">⬆️ Salvar backup</button><button onclick="$(\'fileJson\').click()">⬇️ Restaurar backup</button></div></div>';
   h+='<h2>📊 Planilha</h2><div class="card"><p class="muted" style="margin-top:0">Para cadastrar vários contatos de uma vez: baixe o modelo, preencha no Excel ou no Google Planilhas, salve como <b>CSV</b> e importe aqui. Quem já está cadastrado (mesmo telefone ou mesmo nome) não é duplicado: a planilha só completa o que estiver em branco.</p>'+
   '<div class="acoes"><button onclick="baixarModeloCsv()">📄 Baixar modelo</button><button class="pri" onclick="$(\'fileCsv\').click()">📥 Importar planilha</button><button onclick="exportarCsv()">📤 Exportar contatos</button></div></div>';
+  h+='<h2>🛣️ Trajetos gravados</h2><div class="card"><p class="muted" style="margin-top:0">Enquanto o GPS (📍) estiver ligado, o app grava o caminho em trechos, no mesmo formato do Vistoria. Quando a tela apaga e volta, o salto não vira linha reta. Servirá de base para navegação.</p><div>'+trajLista().length+' trajeto(s) · '+trajKmTotal().toFixed(1).replace('.',',')+' km</div><label class="chkl"><input type="checkbox" '+(trajAutoLigado()?'checked':'')+' onchange="try{localStorage.setItem(TRAJ_OPT,this.checked?\'1\':\'0\')}catch(e){}"> Gravar automaticamente com o GPS ligado</label><div class="acoes"><button class="peq" onclick="trajExportar()">⬆️ Exportar trajetos</button><button class="peq perigo" onclick="trajApagarTudo()">Apagar</button></div></div>';
   h+='<h2>⚙️ Ajustes</h2><div class="card">'+
   '<label>Seu nome (vai no fim das mensagens do WhatsApp; deixe em branco para não assinar)</label><input id="cfNome" value="'+esc(c.nome)+'" onchange="S.config.nome=this.value.trim();salvar()">'+
   '<label>Avisar da janela de crédito com quantos dias de antecedência</label><input type="number" min="0" max="120" value="'+c.janelaCusteio+'" onchange="S.config.janelaCusteio=+this.value||45;salvar()">'+
@@ -1587,13 +1590,13 @@ function abrirRota(){
   if(!r||!r.paradas.length){h+='<p class="muted">Nenhuma parada ainda. Adicione contatos pelo botão "➕ Rota" (na ficha do contato, nas oportunidades ou no mapa) ou coloque uma comunidade inteira:</p>'}
   else{
     const pend=r.paradas.filter(p=>!p.feita).length;
-    h+='<div class="muted">'+(r.paradas.length-pend)+' de '+r.paradas.length+' feita(s)</div>';
+    h+=(r.nome?'<div><b>'+esc(r.nome)+'</b></div>':'')+'<div class="muted">'+(r.paradas.length-pend)+' de '+r.paradas.length+' feita(s)</div>';
     r.paradas.forEach((p,i)=>{const c=contato(p.id);if(!c)return;
-      h+='<div class="card" style="padding:9px 10px;margin:6px 0'+(p.feita?';opacity:.55':'')+'"><div class="row"><b style="width:22px">'+(i+1)+'</b><div class="grow"><div class="nome" style="font-size:15px">'+(p.feita?'✅ ':'')+esc(c.nome)+'</div><div class="muted">'+esc(c.comunidade||'')+(temLoc(c)?'':' · sem local marcado')+'</div></div>'+
+      h+='<div class="card" style="padding:9px 10px;margin:6px 0'+(p.feita?';opacity:.55':'')+'"><div class="row"><b style="width:22px">'+(i+1)+'</b><div class="grow"><div class="nome" style="font-size:15px">'+(p.feita?'✅ ':'')+esc(c.nome)+'</div><div class="muted">'+esc(c.comunidade||'')+(temLoc(c)?'':' · sem local marcado')+(p.motivo?'<br><span style="font-size:12px">'+esc(p.motivo)+'</span>':'')+'</div></div>'+
       (p.feita?'':'<button class="peq" onclick="moverRota('+i+',-1)">▲</button><button class="peq" onclick="moverRota('+i+',1)">▼</button>')+'<button class="x" onclick="remRota('+jsA(p.id)+')">×</button></div></div>'});
     h+='<div class="acoes"><button class="pri" onclick="iniciarRota()">🧭 '+(pend<r.paradas.length?'Continuar':'Iniciar')+' rota</button><button onclick="otimizarRota()">🔀 Organizar pelo caminho</button><button onclick="fecharModal();irAba(\'vMapa\');setTimeout(verRotaMapa,150)">🗺️ Ver no mapa</button></div>';
   }
-  h+='<div class="sec"><h3>Adicionar comunidade inteira</h3><div class="row"><select id="rtCom"><option value="">Escolha...</option>'+coms.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select><button class="peq" onclick="addComunidadeRota()">Adicionar</button></div></div>';
+  h+='<div class="acoes"><button class="pri" onclick="abrirSug()">💡 Sugestões de rotas</button></div><div class="sec"><h3>Adicionar comunidade inteira</h3><div class="row"><select id="rtCom"><option value="">Escolha...</option>'+coms.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select><button class="peq" onclick="addComunidadeRota()">Adicionar</button></div></div>';
   if(r)h+='<div class="acoes"><button class="perigo peq" onclick="encerrarRota()">Encerrar rota</button></div>';
   h+='<p class="muted" style="font-size:12px">A ordem por proximidade usa distância em linha reta; estrada de chão e morro podem mudar o melhor caminho, então ajuste com ▲▼ se precisar.</p>';
   abrirModal(h);
@@ -1601,6 +1604,156 @@ function abrirRota(){
 let linhaRota=null;
 function verRotaMapa(){if(!S.rota)return;const l=S.rota.paradas.filter(p=>!p.feita).map(p=>contato(p.id)).filter(temLoc).map(c=>[c.lat,c.lng]);if(posAtual)l.unshift([posAtual.lat,posAtual.lng]);if(l.length)mapa.fitBounds(l,{padding:[50,50]})}
 
+/* =========================================================
+   TRAJETO GRAVADO (mesmo formato do Vistoria Campo) e SUGESTÕES DE ROTAS
+   ========================================================= */
+const TRAJ_GAP_S=30,TRAJ_GAP_M=60,TRAJ_ACC=40,TRAJ_MIN_M=8,TRAJ_KEY='rotarural_trajetos',TRAJ_ATIVA='rotarural_traj_ativa',TRAJ_OPT='rotarural_traj_auto';
+let traj=null,camTraj=null;
+function trajAutoLigado(){try{return localStorage.getItem(TRAJ_OPT)!=='0'}catch(e){return true}}
+function trajLista(){try{return JSON.parse(localStorage.getItem(TRAJ_KEY))||[]}catch(e){return[]}}
+function trajGravarLista(l){try{localStorage.setItem(TRAJ_KEY,JSON.stringify(l));return true}catch(e){toast('Memória cheia: exporte e apague trajetos antigos');return false}}
+function trajPersistir(){try{if(traj)localStorage.setItem(TRAJ_ATIVA,JSON.stringify(traj));else localStorage.removeItem(TRAJ_ATIVA)}catch(e){}}
+function trajSegmentos(pts){
+  const segs=[];let cur=[];
+  (pts||[]).forEach((p,i)=>{
+    if(i>0){const a=pts[i-1],dt=(Date.parse(p.timestamp)-Date.parse(a.timestamp))/1000,d=dist(a.lat,a.lng,p.lat,p.lng);
+      if(p.quebra||(dt>TRAJ_GAP_S&&d>TRAJ_GAP_M)){if(cur.length)segs.push(cur);cur=[]}}
+    cur.push(p);
+  });
+  if(cur.length)segs.push(cur);
+  return segs.filter(s=>s.length>=2);
+}
+function trajIniciar(){
+  if(traj||!trajAutoLigado())return;
+  traj={id:'trj'+uid(),nome:'',dataInicio:agora(),horaInicio:agora(),horaFim:null,pontosGPS:[],distanciaKm:0,duracaoMin:0,status:'ativa',
+    rotaNome:(S.rota&&S.rota.nome)||'',vistoriasRealizadas:[],pontosMarcados:[],edificacoesEncontradas:[],origem:'rota-rural'};
+  trajPersistir();
+}
+function trajPonto(p){
+  if(!traj)return;const lat=p.coords.latitude,lng=p.coords.longitude,acc=p.coords.accuracy;
+  if(acc>TRAJ_ACC)return;
+  const ult=traj.pontosGPS[traj.pontosGPS.length-1];let quebra=false;
+  if(ult){const d=dist(ult.lat,ult.lng,lat,lng);if(d<TRAJ_MIN_M)return;
+    const dt=(Date.now()-Date.parse(ult.timestamp))/1000;
+    quebra=(dt>TRAJ_GAP_S&&d>TRAJ_GAP_M)||(traj.cortarProximo&&d>30);
+    if(!quebra)traj.distanciaKm+=d/1000;}
+  traj.cortarProximo=false;
+  const pt={lat,lng,acc,timestamp:agora()};if(quebra)pt.quebra=true;
+  traj.pontosGPS.push(pt);
+  if(traj.pontosGPS.length%10===0)trajPersistir();
+  desenharTrajAoVivo();
+}
+function trajFinalizar(){
+  if(!traj)return;
+  traj.horaFim=agora();traj.duracaoMin=Math.round((Date.parse(traj.horaFim)-Date.parse(traj.horaInicio))/60000);
+  traj.status='finalizada';traj.atualizadoEm=agora();
+  traj.nome=traj.rotaNome||('Trajeto '+dataBR(traj.horaInicio));
+  if(traj.pontosGPS.length>=2){const l=trajLista();l.push(traj);trajGravarLista(l)}
+  traj=null;trajPersistir();if(camTraj)desenharTrajMapa();
+}
+function trajRestaurar(){
+  try{const t=JSON.parse(localStorage.getItem(TRAJ_ATIVA));if(!t)return;
+    if(Date.now()-Date.parse(t.horaInicio)>12*3600*1000){traj=t;trajFinalizar();return}
+    traj=t;traj.cortarProximo=true;}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(traj)traj.cortarProximo=true;if(document.hidden)trajPersistir()});
+function desenharTrajAoVivo(){
+  if(!mapa||!camTraj)return;desenharTrajMapa();
+}
+function desenharTrajMapa(){
+  if(!mapa)return;if(!camTraj)return;camTraj.clearLayers();
+  const lista=trajLista().slice();if(traj)lista.push(traj);
+  lista.forEach(t=>trajSegmentos(t.pontosGPS).forEach(sg=>L.polyline(sg.map(q=>[q.lat,q.lng]),{color:t===traj?'#c0392b':'#2e7048',weight:t===traj?4:3,opacity:.75}).addTo(camTraj)));
+}
+function alternarTrajMapa(){
+  if(!mapa)return;
+  if(camTraj){mapa.removeLayer(camTraj);camTraj=null;$('btTraj').classList.remove('on');return}
+  camTraj=L.layerGroup().addTo(mapa);$('btTraj').classList.add('on');desenharTrajMapa();
+  const n=trajLista().length;toast(n+' trajeto(s) gravado(s)'+(traj?' + o de agora':''));
+}
+function trajExportar(){
+  const l=trajLista();if(!l.length){toast('Nenhum trajeto gravado');return}
+  baixar('rota-rural-trajetos-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({app:'rota-rural',tipo:'trajetorias',geradoEm:agora(),trajetorias:l}),'application/json');
+}
+function trajApagarTudo(){if(!confirm('Apagar todos os trajetos gravados neste celular? Exporte antes se quiser guardar.'))return;trajGravarLista([]);if(camTraj)desenharTrajMapa();renderMais();toast('Trajetos apagados')}
+function trajKmTotal(){return trajLista().reduce((s,t)=>s+(t.distanciaKm||0),0)}
+
+/* ---------- sugestões de rotas (mesmos critérios do Vistoria Quartel) ---------- */
+const SUG_PAD={tam:5,bloco:3,cota:34,cicloDias:365,vencMax:10,espera:30,custeio:true,colheita:true,aniv:false,frio:true,giro:true,coms:[]};
+function sugCfg(){S.config.sug=Object.assign({},SUG_PAD,S.config.sug||{});return S.config.sug}
+function sugSet(k,v){const g=sugCfg();g[k]=(typeof SUG_PAD[k]==='boolean')?!!v:Math.max(1,+v||SUG_PAD[k]);salvar()}
+function sugCom(nome,on){const g=sugCfg();g.coms=(g.coms||[]).filter(x=>x!==nome);if(on)g.coms.push(nome);salvar()}
+function sugTodasComs(on){const g=sugCfg();g.coms=on?[...new Set(S.contatos.map(c=>c.comunidade).filter(Boolean))]:[];salvar();abrirSug(true)}
+function ultimaVisita(c){const h=(c.historico||[]).filter(x=>/^visita/i.test((x.texto||'').trim())).map(x=>x.data).sort();return h.length?h[h.length-1]:null}
+function sugCalcular(){
+  const g=sugCfg(),hoje=d0(new Date()),DF=+S.config.diasFrio||90;
+  const sel=new Map();let semLoc=0,aguard=0;
+  const recente=c=>{const uv=ultimaVisita(c);return uv&&diasEntre(uv,hoje)<g.espera};
+  const add=(c,cat,motivo,dias)=>{if(sel.has(c.id))return;if(!temLoc(c)){semLoc++;return}if(recente(c)){aguard++;return}sel.set(c.id,{c,cat,motivo,dias})};
+  // 1) oportunidades (obrigatórias): custeio, colheita, aniversário
+  for(const o of calcularOportunidades()){
+    if(o.tipo==='frio')continue;if(!g[o.tipo])continue;
+    add(o.c,'op',o.titulo+' · '+o.det,o.dias);
+  }
+  const coms=new Set(g.coms||[]);
+  // 2) esfriando: mais antigos primeiro, limitado a vencMax
+  if(g.frio&&coms.size){
+    const fr=S.contatos.filter(c=>coms.has(c.comunidade)&&!sel.has(c.id)).map(c=>({c,u:ultimoContato(c)})).filter(x=>x.u&&diasEntre(x.u,hoje)>=DF).sort((a,b)=>a.u<b.u?-1:1);
+    let n=0;for(const x of fr){if(n>=g.vencMax)break;const t0=sel.size;add(x.c,'frio','Sem contato há '+diasEntre(x.u,hoje)+' dias',999);if(sel.size>t0)n++}
+  }
+  // 3) giro: cota % dos que não receberam visita no ciclo, por comunidade, mais antigos primeiro
+  if(g.giro&&coms.size){
+    for(const com of coms){
+      const pool=S.contatos.filter(c=>c.comunidade===com&&!sel.has(c.id)&&temLoc(c)&&!recente(c)).map(c=>({c,u:ultimaVisita(c)})).filter(x=>!x.u||diasEntre(x.u,hoje)>g.cicloDias).sort((a,b)=>(a.u||'')<(b.u||'')?-1:1);
+      const q=Math.ceil(pool.length*g.cota/100);
+      pool.slice(0,q).forEach(x=>add(x.c,'giro',x.u?'Última visita em '+dataBR(x.u):'Nunca visitado(a) pelo app',999));
+    }
+  }
+  return{sel:[...sel.values()],semLoc,aguard};
+}
+function sugMontar(){
+  const g=sugCfg(),{sel,semLoc,aguard}=sugCalcular();const hoje=d0(new Date());
+  const rest=sel.slice();const ordem=[];
+  rest.sort((a,b)=>a.dias-b.dias);
+  let cur=rest.length?rest.shift():null;if(cur)ordem.push(cur);
+  while(rest.length){let bi=0,bd=Infinity;rest.forEach((x,i)=>{const d=dist(cur.c.lat,cur.c.lng,x.c.lat,x.c.lng);if(d<bd){bd=d;bi=i}});cur=rest.splice(bi,1)[0];ordem.push(cur)}
+  const rotas=[];const mm=String(hoje.getMonth()+1).padStart(2,'0')+'/'+hoje.getFullYear();
+  for(let i=0;i<ordem.length;i+=g.tam){
+    const grp=ordem.slice(i,i+g.tam),k=rotas.length,letra=String.fromCharCode(65+Math.floor(k/g.bloco)%26),num=k%g.bloco+1;
+    const ds=grp.map(x=>x.dias).filter(d=>d<900);const prazo=ds.length?Math.min(...ds):null;
+    let ate='';if(prazo!==null){const d=new Date(hoje);d.setDate(d.getDate()+Math.max(0,prazo));ate=' · até '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')}
+    const comsR=[...new Set(grp.map(x=>x.c.comunidade).filter(Boolean))].slice(0,3).join(', ');
+    rotas.push({id:uid(),nome:'Sugestão '+mm+' · '+letra+num+(comsR?' · '+comsR:'')+ate,paradas:grp.map(x=>({id:x.c.id,feita:false,motivo:x.motivo})),origem:'sugestao',prazoDias:prazo});
+  }
+  S.sugRotas=rotas;S.sugInfo={semLoc,aguard,total:sel.length,em:agora()};salvar();
+}
+function sugGerar(){sugMontar();abrirSug(true);toast(S.sugRotas.length+' rota(s) sugerida(s)')}
+function sugUsar(id){
+  const r=(S.sugRotas||[]).find(x=>x.id===id);if(!r)return;
+  if(S.rota&&S.rota.paradas.some(p=>!p.feita)&&!confirm('Já existe uma rota em andamento. Trocar por esta?'))return;
+  S.rota={criadaEm:agora(),atualizadoEm:agora(),nome:r.nome,origem:'sugestao',paradas:r.paradas.map(p=>Object.assign({},p))};
+  S.sugRotas=S.sugRotas.filter(x=>x.id!==id);salvar();fecharModal();if(mapa)desenharMarcadores();if(abaAtual==='vHoje')renderHoje();toast('Rota ativa: '+r.nome);
+}
+function sugDescartar(id){S.sugRotas=(S.sugRotas||[]).filter(x=>x.id!==id);salvar();abrirSug(true)}
+function abrirSug(manter){
+  const g=sugCfg();const coms=[...new Set(S.contatos.map(c=>c.comunidade).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const num=(k,rot,min,max)=>'<label>'+rot+'</label><input type="number" min="'+min+'" max="'+max+'" value="'+g[k]+'" onchange="sugSet(\''+k+'\',this.value)">';
+  const chk=(k,rot)=>'<label class="chkl"><input type="checkbox" '+(g[k]?'checked':'')+' onchange="sugSet(\''+k+'\',this.checked)"> '+rot+'</label>';
+  let h='<div class="topo"><h2>💡 Sugestões de rotas</h2><button class="peq" onclick="abrirRota()">✕</button></div>';
+  h+='<p class="muted">Monta rotas por proximidade: primeiro o que tem época ou prazo (crédito, colheita), depois quem está esfriando e o giro por comunidade. Ajuste os parâmetros e toque em Gerar.</p>';
+  h+='<div class="sec"><h3>O que entra</h3>'+chk('custeio','Janela de crédito/custeio')+chk('colheita','Colheita')+chk('aniv','Aniversário (visita)')+chk('frio','Esfriando (sem contato)')+chk('giro','Giro: quem não foi visitado no ciclo')+'</div>';
+  h+='<div class="sec"><h3>Parâmetros</h3>'+num('tam','Contatos por rota',2,12)+num('bloco','Rotas por bloco (A1, A2, A3...)',1,8)+num('cota','Cota do giro por comunidade (%)',5,100)+num('cicloDias','Ciclo do giro: sem visita há mais de (dias)',30,1500)+num('vencMax','Máximo de "esfriando" por geração',0,100)+num('espera','Não sugerir quem foi visitado há menos de (dias)',0,365)+'</div>';
+  h+='<div class="sec"><h3>Comunidades para o giro e o "esfriando"</h3><div class="acoes"><button class="peq" onclick="sugTodasComs(true)">Marcar todas</button><button class="peq" onclick="sugTodasComs(false)">Limpar</button></div>'+
+    (coms.length?coms.map(x=>'<label class="chkl"><input type="checkbox" '+((g.coms||[]).includes(x)?'checked':'')+' onchange="sugCom('+jsA(x)+',this.checked)"> '+esc(x)+' <span class="muted">('+S.contatos.filter(c=>c.comunidade===x).length+')</span></label>').join(''):'<p class="muted">Nenhuma comunidade cadastrada.</p>')+'</div>';
+  h+='<div class="acoes"><button class="pri" onclick="sugGerar()">⚙️ Gerar sugestões</button></div>';
+  const rs=S.sugRotas||[];
+  if(manter&&S.sugInfo){const i=S.sugInfo;h+='<div class="muted" style="margin:8px 0">'+i.total+' contato(s) em '+rs.length+' rota(s)'+(i.semLoc?' · '+i.semLoc+' sem local marcado (ficaram de fora)':'')+(i.aguard?' · '+i.aguard+' visitado(s) há pouco (aguardando)':'')+'</div>'}
+  rs.forEach(r=>{
+    h+='<div class="card" style="padding:9px 10px;margin:6px 0"><b>'+esc(r.nome)+'</b>'+r.paradas.map((p,i)=>{const c=contato(p.id);return c?'<div class="muted" style="font-size:13px">'+(i+1)+'. '+esc(c.nome)+' · '+esc(c.comunidade||'')+'<br><span style="font-size:12px">'+esc(p.motivo||'')+'</span></div>':''}).join('')+
+      '<div class="acoes"><button class="peq pri" onclick="sugUsar('+jsA(r.id)+')">Usar esta rota</button><button class="peq" onclick="sugDescartar('+jsA(r.id)+')">Descartar</button></div></div>';
+  });
+  abrirModal(h);
+}
 /* =========================================================
    SINCRONIZAR CELULAR <-> COMPUTADOR PELO GOOGLE DRIVE
    Mesmo login do Vistoria (escopo drive.file: o app só enxerga os arquivos que ele mesmo cria).
@@ -1665,6 +1818,7 @@ async function sincronizar(){
 $('versao').textContent='v'+VERSAO;
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname)){navigator.serviceWorker.register('sw-rota-rural.js').catch(()=>{})}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+trajRestaurar();
 irAba('vHoje');
 </script>
 </body>
