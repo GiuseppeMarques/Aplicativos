@@ -788,7 +788,7 @@ table.prev td,table.prev th{border-bottom:1px solid var(--linha);padding:5px;tex
 <header>
   <svg viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="240" fill="#2e7048"/><path d="M50 360 Q256 300 462 360 L440 430 Q256 500 72 430Z" fill="#c9a43a"/><path d="M256 96c-56 0-100 44-100 98 0 74 100 166 100 166s100-92 100-166c0-54-44-98-100-98z" fill="#f4efe0"/><g fill="#c9a43a" stroke="#c9a43a" stroke-width="9" stroke-linecap="round"><path d="M256 268V150" fill="none"/><path d="M256 190c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 190c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 226c-18-4-30-16-34-34 18 2 30 14 34 34z"/><path d="M256 226c18-4 30-16 34-34-18 2-30 14-34 34z"/><path d="M256 150c-6-10-6-22 0-32 6 10 6 22 0 32z"/></g></svg>
   <div><h1>Rota Rural</h1><small id="subtit">Contatos e oportunidades</small></div>
-  <span class="ver" id="versao">v1.2.0</span>
+  <span class="ver" id="versao">v1.2.1</span>
 </header>
 
 <main>
@@ -1289,11 +1289,16 @@ function desenharMarcadores(){
 }
 function centralizarTodos(){const l=S.contatos.filter(temLoc).map(c=>[c.lat,c.lng]);if(posAtual)l.push([posAtual.lat,posAtual.lng]);if(!l.length){toast('Nenhum contato com local marcado');return}if(l.length===1)mapa.setView(l[0],15);else mapa.fitBounds(l,{padding:[40,40]})}
 function verNoMapa(id){const c=contato(id);irAba('vMapa');setTimeout(()=>{mapa.setView([c.lat,c.lng],16)},120)}
+// Mantém a tela acesa enquanto o GPS está ligado (com a tela apagada o GPS do navegador para)
+let telaLock=null;
+function manterTelaAcesa(){if(!navigator.wakeLock||telaLock)return;navigator.wakeLock.request('screen').then(l=>{telaLock=l;l.addEventListener('release',()=>{telaLock=null})}).catch(()=>{})}
+function soltarTela(){try{if(telaLock){telaLock.release();telaLock=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gpsWatch!==null)manterTelaAcesa()});
 function alternarGps(force){
-  if(gpsWatch!==null&&!force){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;$('btGps').classList.remove('on');if(marcEu){mapa.removeLayer(marcEu);marcEu=null}return}
+  if(gpsWatch!==null&&!force){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;soltarTela();$('btGps').classList.remove('on');if(marcEu){mapa.removeLayer(marcEu);marcEu=null}return}
   if(gpsWatch!==null)return;
   if(!navigator.geolocation){toast('GPS indisponível');return}
-  $('btGps').classList.add('on');let primeiro=true;
+  $('btGps').classList.add('on');manterTelaAcesa();let primeiro=true;
   gpsWatch=navigator.geolocation.watchPosition(p=>{
     posAtual={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
     if(mapa){if(!marcEu)marcEu=L.marker([posAtual.lat,posAtual.lng],{icon:L.divIcon({className:'',html:'<div class="eu"></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:1000}).addTo(mapa);else marcEu.setLatLng([posAtual.lat,posAtual.lng]);
